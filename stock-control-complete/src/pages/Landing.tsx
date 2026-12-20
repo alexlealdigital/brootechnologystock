@@ -1,8 +1,10 @@
+import { useState, type FormEvent } from 'react'
 import { useLocation } from 'wouter'
+import { supabase } from '@/lib/supabase'
 import { Button } from '@/components/ui/Button'
 import {
   Wallet, TrendingUp, BarChart3, Package, AlertTriangle, Smartphone,
-  Store, ArrowRight, Check, ShieldCheck, Zap, Receipt, Tag, ArrowDownLeft, ArrowUpRight,
+  Store, ArrowRight, Check, ShieldCheck, Zap, Receipt, Tag, ArrowDownLeft, ArrowUpRight, Gauge, Sparkles, BellRing,
 } from 'lucide-react'
 import {
   PLANO_MENSAL_PRECO_LABEL, PLANO_ANUAL_TOTAL_LABEL, PLANO_ANUAL_MENSAL_LABEL,
@@ -90,6 +92,10 @@ export default function Landing() {
             desc="Faturamento, lucro líquido e margem calculados automaticamente, descontando taxas de cada meio de pagamento e o custo do produto." />
           <Feature icon={<AlertTriangle className="text-red-400" />} title="Estoque sob controle"
             desc="Defina estoque mínimo e máximo e receba alerta de produtos acabando. SKU, código de barras, categorias e foto em cada item." />
+          <Feature icon={<Gauge className="text-amber-400" />} title="Feito para o MEI"
+            desc="Acompanhe o limite anual de faturamento do MEI, receba o lembrete do DAS e tenha o faturamento pronto para a declaração anual." />
+          <Feature icon={<Wallet className="text-red-400" />} title="Despesas no lucro"
+            desc="Lance aluguel, contas e embalagens uma vez e elas entram sozinhas no lucro do mês. Lucro que é lucro mesmo." />
           <Feature icon={<Store className="text-primary" />} title="Multicanal"
             desc="Registre vendas por canal (loja, representante, distribuidor) e acompanhe clientes e fornecedores em um só painel." />
           <Feature icon={<Receipt className="text-primary" />} title="Taxas configuráveis"
@@ -124,7 +130,7 @@ export default function Landing() {
           <h2 className="text-3xl font-bold" style={{ fontFamily: 'Poppins' }}>Um plano simples, sem surpresa</h2>
           <p className="mt-3 text-muted-foreground">Crie sua conta e ative quando quiser. Pague por PIX ou cartão.</p>
         </div>
-        <div className="grid sm:grid-cols-2 gap-6 max-w-3xl mx-auto">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 max-w-5xl mx-auto">
           {/* Mensal */}
           <div className="rounded-2xl border border-border/60 bg-card/40 p-6 flex flex-col">
             <h3 className="font-semibold text-lg">Mensal</h3>
@@ -157,6 +163,9 @@ export default function Landing() {
             </ul>
             <Button className="w-full mt-6 h-11 bg-primary text-primary-foreground" onClick={entrar}>Assinar anual</Button>
           </div>
+
+          {/* Pro — em breve (sem preço e sem venda: só a lista de aviso) */}
+          <ProEmBreve />
         </div>
         <p className="text-center text-xs text-muted-foreground mt-6">
           Você cria a conta primeiro e ativa o plano com o mesmo e-mail. A liberação é automática após o pagamento.
@@ -287,3 +296,43 @@ function MiniMov({ name, qty, up = false }: { name: string; qty: string; up?: bo
     </div>
   )
 }
+
+function ProEmBreve() {
+  const [email, setEmail] = useState('')
+  const [estado, setEstado] = useState<'idle' | 'enviando' | 'ok' | 'erro'>('idle')
+  const enviar = async (e: FormEvent) => {
+    e.preventDefault()
+    const em = email.trim().toLowerCase()
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(em)) { setEstado('erro'); return }
+    setEstado('enviando')
+    const { error } = await supabase.from('pro_interesse').insert({ email: em, origem: 'landing' })
+    // e-mail repetido (23505) também conta como "já está na lista"
+    setEstado(!error || error.code === '23505' ? 'ok' : 'erro')
+  }
+  return (
+    <div className="rounded-2xl border border-dashed border-border/80 bg-card/20 p-6 flex flex-col sm:col-span-2 lg:col-span-1">
+      <span className="self-start text-[10px] uppercase tracking-wide bg-amber-400/15 text-amber-300 px-2 py-0.5 rounded-full">Em breve</span>
+      <h3 className="font-semibold text-lg mt-3 flex items-center gap-2"><Sparkles size={18} className="text-amber-300" /> Pro</h3>
+      <p className="text-sm text-muted-foreground mt-2">Para quem precisa de mais:</p>
+      <ul className="mt-3 space-y-2 text-sm text-muted-foreground flex-1">
+        <li className="flex items-center gap-2"><Check size={15} className="text-amber-300" /> Emissão de nota fiscal</li>
+        <li className="flex items-center gap-2"><Check size={15} className="text-amber-300" /> Assistente com IA: pergunte sobre o seu negócio</li>
+        <li className="flex items-center gap-2"><Check size={15} className="text-amber-300" /> Tudo do plano anual</li>
+      </ul>
+      {estado === 'ok' ? (
+        <p className="mt-6 text-sm text-green-400" role="status">Pronto! Avisamos você assim que o Pro chegar.</p>
+      ) : (
+        <form onSubmit={enviar} className="mt-6 space-y-2" noValidate>
+          <label htmlFor="pro-email" className="sr-only">Seu e-mail</label>
+          <input id="pro-email" type="email" inputMode="email" autoComplete="email" value={email} onChange={e => { setEmail(e.target.value); if (estado === 'erro') setEstado('idle') }}
+                 placeholder="seu@email.com" className="w-full h-11 rounded-md bg-background/60 border border-border px-3 text-sm" />
+          <Button type="submit" variant="outline" className="w-full h-11" disabled={estado === 'enviando'}>
+            <BellRing size={16} /> {estado === 'enviando' ? 'Enviando…' : 'Quero ser avisado'}
+          </Button>
+          {estado === 'erro' && <p className="text-xs text-red-400" role="alert">Confira o e-mail e tente de novo.</p>}
+        </form>
+      )}
+    </div>
+  )
+}
+

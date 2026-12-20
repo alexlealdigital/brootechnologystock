@@ -8,15 +8,21 @@ import { Footer } from '@/components/ui/Footer'
 import { AppShell } from '@/components/AppShell'
 import PublishButton from '@/components/PublishButton'
 import { toast } from 'sonner'
+import { useNegocio } from '@/contexts/NegocioContext'
+import { useAbandono } from '@/lib/eventos'
 
 export default function Products() {
   const { products, categories, addProduct, updateProduct, deleteProduct, uploadImage, addCategory, deleteCategory, isLoaded, refetch } = useInventoryContext()
 
   const [showModal, setShowModal] = useState(false)
+  const { disponivel: negocioOk, mei } = useNegocio()
+  const pedeServico = negocioOk && mei.atividade === 'ambos'
+  const [ehServico, setEhServico] = useState(false)
   const [showCatModal, setShowCatModal] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [isUploading, setIsUploading] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const salvouForm = useAbandono('produto', showModal)
   
   const [formData, setFormData] = useState({
     name: '', sku: '', category: '', quantity: 0, min_quantity: 0, max_quantity: 0,
@@ -34,7 +40,9 @@ export default function Products() {
         cost_price: product.cost_price || 0, unit_price: product.unit_price || 0,
         barcode: product.barcode || '', unit: product.unit || 'un', image_url: product.image_url || '', tags: product.tags || []
       })
+      setEhServico(!!product.is_service)
     } else {
+      setEhServico(false)
       setEditingId(null)
       setFormData({
         name: '', sku: '', category: '', quantity: 0, min_quantity: 0, max_quantity: 0,
@@ -60,8 +68,11 @@ export default function Products() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (editingId) await updateProduct(editingId, formData)
-    else await addProduct(formData)
+    // is_service só vai para o banco quando o MEI vende produtos e serviços (coluna da migração 004)
+    const dados = pedeServico ? { ...formData, is_service: ehServico } : formData
+    if (editingId) await updateProduct(editingId, dados)
+    else await addProduct(dados)
+    salvouForm()
     setShowModal(false)
   }
 
@@ -166,6 +177,12 @@ export default function Products() {
                   <div>
                     <label className="block text-sm font-medium mb-1">Nome do Produto *</label>
                     <Input value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} required placeholder="Ex: Camisa" />
+                    {pedeServico && (
+                      <label className="flex items-center gap-2 text-sm mt-2 text-muted-foreground">
+                        <input type="checkbox" checked={ehServico} onChange={e => setEhServico(e.target.checked)} className="w-4 h-4" />
+                        É um serviço (conta separado na declaração do MEI)
+                      </label>
+                    )}
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div>

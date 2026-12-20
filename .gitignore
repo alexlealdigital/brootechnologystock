@@ -23,3 +23,9 @@ yarn-error.log*
 
 # PWA (gerado no build)
 dev-dist
+
+# Vigia do subir (virejogo/scripts/vigia_subir.py): sinal e resultado, só no PC
+.subir
+.subir.*
+subir-status.json
+subir.log

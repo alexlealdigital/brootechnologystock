@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useAbandono } from '@/lib/eventos'
 import { useInventoryContext } from '@/contexts/InventoryContext'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -11,6 +12,7 @@ export default function Movements() {
   const { products, movements, entities, channels, addMovement, updateMovement, deleteMovement, isLoaded } = useInventoryContext()
 
   const [showModal, setShowModal] = useState(false)
+  const salvouForm = useAbandono('movimentacao', showModal)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [formData, setFormData] = useState({
     product_id: '', type: 'entrada' as 'entrada' | 'saida', quantity: 0,
@@ -58,7 +60,7 @@ export default function Movements() {
 
       if (editingId) await updateMovement(editingId, movementData)
       else await addMovement(movementData)
-      
+      salvouForm()
       setShowModal(false)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao salvar')

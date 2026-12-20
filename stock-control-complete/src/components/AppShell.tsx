@@ -1,13 +1,15 @@
 import { ReactNode, useState } from 'react'
 import { useLocation } from 'wouter'
 import { supabase } from '@/lib/supabase'
-import { LayoutDashboard, Package, TrendingUp, BarChart3, BookOpen, LogOut, Menu, X, MessageSquare } from 'lucide-react'
+import { LayoutDashboard, Package, TrendingUp, BarChart3, BookOpen, LogOut, Menu, X, MessageSquare, Gauge, Receipt } from 'lucide-react'
 import { Tooltip } from '@/components/ui/Hints'
 
 const NAV = [
   { label: 'Painel', icon: LayoutDashboard, path: '/painel', desc: 'Visão geral do seu negócio: lucro, estoque e vendas.' },
   { label: 'Produtos', icon: Package, path: '/products', desc: 'Cadastre e edite seus produtos, custos e estoque.' },
   { label: 'Movimentações', icon: TrendingUp, path: '/movements', desc: 'Registre entradas e saídas (compras e vendas).' },
+  { label: 'Despesas', icon: Receipt, path: '/despesas', desc: 'Aluguel, contas e outros gastos que entram no seu lucro.' },
+  { label: 'Meu MEI', icon: Gauge, path: '/meu-mei', desc: 'Limite do MEI, lembrete do DAS e faturamento para a declaração.' },
   { label: 'Relatórios', icon: BarChart3, path: '/reports', desc: 'Análises e histórico do seu negócio.' },
   { label: 'Contatos', icon: MessageSquare, path: '/contacts', desc: 'Mensagens recebidas pela sua loja pública.' },
   { label: 'Como Usar', icon: BookOpen, path: '/como-usar', desc: 'Vídeos curtos ensinando a usar o sistema.' },

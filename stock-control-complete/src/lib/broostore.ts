@@ -10,9 +10,9 @@ export const BROOSTOCK_PLANO_MENSAL_ID = 101
 export const BROOSTOCK_PLANO_ANUAL_ID = 102
 
 // Apenas para exibição. O valor REAL cobrado vem sempre do servidor.
-export const PLANO_MENSAL_PRECO_LABEL = '129,90'
-export const PLANO_ANUAL_TOTAL_LABEL = '1.078,80'
-export const PLANO_ANUAL_MENSAL_LABEL = '89,90'
+export const PLANO_MENSAL_PRECO_LABEL = '39,90'
+export const PLANO_ANUAL_TOTAL_LABEL = '358,80'
+export const PLANO_ANUAL_MENSAL_LABEL = '29,90'
 
 // Monta a URL da página de checkout, passando o produto e (opcional) os
 // dados da conta. O e-mail vai travado no checkout para a licença ficar

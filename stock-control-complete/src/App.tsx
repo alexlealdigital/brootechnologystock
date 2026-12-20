@@ -16,6 +16,9 @@ import Movements from '@/pages/Movements'
 import Reports from '@/pages/Reports'
 import StoreCatalog from '@/pages/StoreCatalog'
 import LicenseRequired from '@/pages/LicenseRequired'
+import MeuMei from '@/pages/MeuMei'
+import Despesas from '@/pages/Despesas'
+import { NegocioProvider } from '@/contexts/NegocioContext'
 import ContactsPanel from '@/components/ContactsPanel'
 
 // Rotas públicas — acessíveis sem autenticação e sem checagem de licença.
@@ -210,6 +213,8 @@ function Router() {
           <Route path="/reports" component={Reports} />
           <Route path="/contacts" component={ContactsPanel} />
           <Route path="/como-usar" component={ComoUsar} />
+          <Route path="/meu-mei" component={MeuMei} />
+          <Route path="/despesas" component={Despesas} />
         </>
       ) : (
         <Route path="*" component={RedirectToLogin} />
@@ -238,9 +243,11 @@ function App() {
   return (
     <ThemeProvider>
       <InventoryProvider>
+        <NegocioProvider>
         <Router />
         {/* O Toaster deve ficar aqui, fora do Router, para funcionar em todas as telas */}
         <Toaster position="top-right" richColors closeButton />
+        </NegocioProvider>
       </InventoryProvider>
     </ThemeProvider>
   )

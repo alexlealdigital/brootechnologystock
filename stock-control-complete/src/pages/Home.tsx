@@ -7,6 +7,12 @@ import { AppShell } from '@/components/AppShell'
 import { InstallPWA } from '@/components/InstallPWA'
 import { InfoHint } from '@/components/ui/Hints'
 import { DonutChart, AreaTrend, CompareBars } from '@/components/Charts'
+import { TermometroMei } from '@/components/TermometroMei'
+import { PerguntaRapida } from '@/components/PerguntaRapida'
+import { useNegocio } from '@/contexts/NegocioContext'
+import { despesasNoPeriodo, termometro } from '@/lib/mei'
+import { registrarMarco, registrarTela } from '@/lib/eventos'
+import { Link } from 'wouter'
 import {
   TrendingUp, Wallet, BarChart3, Settings, X, Package, Image as ImageIcon,
   AlertTriangle, Users, Store, Trash2, ArrowDownLeft, ArrowUpRight, CreditCard,
@@ -35,6 +41,7 @@ export default function Home() {
     entities, channels, addEntity, deleteEntity, addChannel, deleteChannel,
   } = useInventoryContext()
 
+  const negocio = useNegocio()
   const [period, setPeriod] = useState<Period>('30d')
   const [showSettings, setShowSettings] = useState(false)
   const [showManageModal, setShowManageModal] = useState<'entities' | 'channels' | null>(null)
@@ -117,8 +124,28 @@ export default function Home() {
 
     const lowStock = products.filter((p: any) => p.quantity <= p.min_quantity).sort((a: any, b: any) => a.quantity - b.quantity)
 
-    return { sales, revenue, feesTotal, profit, ticket, margin, inventoryValue, topProducts, payList, trend, lowStock, count: sales.length }
-  }, [movements, products, period])
+    // Despesas do período (aluguel, contas...) entram no lucro líquido
+    const fimP = new Date(now); fimP.setHours(23, 59, 59, 999)
+    let iniP: Date
+    if (period === 'hoje') { iniP = new Date(now); iniP.setHours(0, 0, 0, 0) }
+    else if (period === 'mes') iniP = new Date(now.getFullYear(), now.getMonth(), 1)
+    else if (period === 'tudo') iniP = new Date(2000, 0, 1)
+    else { iniP = new Date(now); iniP.setDate(now.getDate() - (period === '7d' ? 7 : 30)); iniP.setHours(0, 0, 0, 0) }
+    const despesasP = negocio.disponivel ? despesasNoPeriodo(negocio.despesas, iniP, fimP) : 0
+    const grossProfit = profit
+    const netProfit = profit - despesasP
+    const netMargin = revenue > 0 ? (netProfit / revenue) * 100 : 0
+
+    return { sales, revenue, feesTotal, profit: netProfit, grossProfit, despesasP, ticket, margin: netMargin, grossMargin: margin, inventoryValue, topProducts, payList, trend, lowStock, count: sales.length }
+  }, [movements, products, period, negocio.disponivel, negocio.despesas])
+
+  const totalVendas = useMemo(() => movements.filter((m: any) => m.type === 'saida' && m.reason === 'venda').length, [movements])
+  const termo = useMemo(() => termometro(movements as any, new Date(), negocio.mei.abertura), [movements, negocio.mei.abertura])
+  useEffect(() => { registrarTela('painel') }, [])
+  useEffect(() => {
+    if (products.length > 0) registrarMarco('primeiro_produto')
+    if (totalVendas > 0) registrarMarco('primeira_venda')
+  }, [products.length, totalVendas])
 
   const recentMovements = useMemo(() =>
     [...movements].sort((a: any, b: any) => new Date(b.created_at || b.date).getTime() - new Date(a.created_at || a.date).getTime()).slice(0, 6),
@@ -164,10 +191,23 @@ export default function Home() {
       {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <StatCard title="Faturamento" value={brl(stats.revenue)} icon={<Wallet className="text-primary" size={18} />} hint="Soma das suas vendas no período (preço × quantidade)." />
-        <StatCard title="Lucro Líquido" value={brl(stats.profit)} icon={<BarChart3 className="text-green-500" size={18} />} color="text-green-500" hint="O que sobra de fato: vendas − custo dos produtos − taxas de pagamento." />
+        <StatCard title="Lucro Líquido" value={brl(stats.profit)} icon={<BarChart3 className={stats.profit < 0 ? 'text-red-400' : 'text-green-500'} size={18} />} color={stats.profit < 0 ? 'text-red-400' : 'text-green-500'} hint={negocio.disponivel ? 'O que sobra de fato: vendas − custo dos produtos − taxas de pagamento − despesas do período.' : 'O que sobra de fato: vendas − custo dos produtos − taxas de pagamento.'} />
         <StatCard title="Margem" value={`${stats.margin.toFixed(1)}%`} icon={<TrendingUp className="text-purple-500" size={18} />} hint="Quanto do faturamento virou lucro (lucro ÷ faturamento)." />
         <StatCard title="Valor Estoque" value={brl(stats.inventoryValue)} icon={<Package className="text-blue-500" size={18} />} hint="Quanto você tem investido em estoque, pelo custo dos produtos." />
       </div>
+
+      {negocio.disponivel && (
+        <p className="text-xs text-muted-foreground -mt-3 mb-5">
+          Lucro das vendas {brl(stats.grossProfit)} − despesas {brl(stats.despesasP)}.{' '}
+          <Link href="/despesas" className="text-primary hover:underline">{negocio.despesas.length ? 'Ver despesas' : 'Lançar despesas'}</Link>
+        </p>
+      )}
+
+      <PerguntaRapida chave="painel_facil" pergunta="Está fácil ver o seu lucro no BrooStock?" mostrar={totalVendas >= 10} />
+
+      {negocio.disponivel && negocio.mei.ativo && (
+        <div className="mb-6"><TermometroMei t={termo} compacto /></div>
+      )}
 
       {semVendas ? (
         <Card className="p-8 text-center mb-6">

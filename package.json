@@ -9,7 +9,8 @@
     "build": "vite build",
     "preview": "vite preview --host",
     "lint": "eslint stock-control-complete/src --ext ts,tsx --report-unused-disable-directives",
-    "type-check": "tsc -p . --noEmit"
+    "type-check": "tsc -p . --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.3.4",
@@ -34,10 +35,10 @@
     "zod": "^3.22.4"
   },
   "devDependencies": {
+    "@eslint/js": "^9.15.0",
     "@types/react": "^18.2.66",
     "@types/react-dom": "^18.2.22",
     "@vitejs/plugin-react": "^4.2.1",
-    "@eslint/js": "^9.15.0",
     "autoprefixer": "^10.4.19",
     "eslint": "^9.15.0",
     "eslint-plugin-react-hooks": "^5.0.0",
@@ -49,7 +50,8 @@
     "typescript": "^5.2.2",
     "typescript-eslint": "^8.15.0",
     "vite": "^5.2.0",
-    "vite-plugin-pwa": "^0.21.1"
+    "vite-plugin-pwa": "^0.21.1",
+    "vitest": "^2.1.9"
   },
   "engines": {
     "node": ">=18.0.0"
