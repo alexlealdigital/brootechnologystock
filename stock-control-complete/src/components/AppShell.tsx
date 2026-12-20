@@ -39,9 +39,6 @@ export function AppShell({ title, actions, children }: AppShellProps) {
       <div className="px-5 h-16 flex items-center border-b border-border/60">
         <h1 className="text-xl font-bold tracking-tight" style={{ fontFamily: 'Poppins' }}>
           Broo <span className="text-primary">Stock</span>
-          <span className="text-[10px] align-middle bg-primary/15 text-primary px-1.5 py-0.5 rounded ml-2">
-            PRO
-          </span>
         </h1>
       </div>
 
@@ -68,15 +65,6 @@ export function AppShell({ title, actions, children }: AppShellProps) {
         })}
       </nav>
 
-      <div className="px-3 py-4 border-t border-border/60">
-        <button
-          onClick={logout}
-          className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium text-foreground/80 hover:text-red-400 hover:bg-red-500/10 transition-colors"
-        >
-          <LogOut size={18} />
-          Sair
-        </button>
-      </div>
     </div>
   )
 
@@ -119,7 +107,18 @@ export function AppShell({ title, actions, children }: AppShellProps) {
               {title}
             </h2>
           </div>
-          <div className="flex items-center gap-2 shrink-0">{actions}</div>
+          <div className="flex items-center gap-2 shrink-0">
+            {actions}
+            <button
+              onClick={logout}
+              aria-label="Sair da conta"
+              title="Sair da conta"
+              className="flex items-center gap-1.5 h-9 px-2.5 md:px-3 rounded-lg text-sm font-medium text-muted-foreground border border-border/60 hover:text-red-400 hover:border-red-500/40 hover:bg-red-500/10 transition-colors"
+            >
+              <LogOut size={16} />
+              <span className="hidden md:inline">Sair</span>
+            </button>
+          </div>
         </header>
 
         <main className="flex-1 p-4 md:p-8">

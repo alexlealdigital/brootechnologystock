@@ -22,7 +22,6 @@ export default function Landing() {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <span className="text-xl font-bold tracking-tight" style={{ fontFamily: 'Poppins' }}>
             Broo <span className="text-primary">Stock</span>
-            <span className="text-[10px] align-middle bg-primary/15 text-primary px-1.5 py-0.5 rounded ml-2">PRO</span>
           </span>
           <nav className="hidden md:flex items-center gap-7 text-sm text-muted-foreground">
             <a href="#recursos" className="hover:text-foreground transition-colors">Recursos</a>

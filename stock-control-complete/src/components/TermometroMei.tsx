@@ -20,7 +20,7 @@ export function TermometroMei({ t, compacto = false }: { t: Termometro; compacto
     <>
       <div className="flex items-center justify-between gap-3 mb-2">
         <h3 className="text-md font-bold flex items-center gap-2"><Gauge size={18} className="text-primary" /> Limite do MEI {t.ano}</h3>
-        <span className="text-sm font-bold">{t.pct.toFixed(0)}%</span>
+        <span className="text-sm font-bold">{t.faturado > 0 && t.pct < 1 ? 'menos de 1%' : `${Math.floor(t.pct)}%`}</span>
       </div>
       <div className="h-3 rounded-full bg-secondary/60 overflow-hidden" role="meter" aria-valuemin={0} aria-valuemax={100}
            aria-valuenow={Math.round(t.pct)} aria-label="Quanto do limite anual do MEI já foi usado">
