@@ -1,7 +1,7 @@
 import { ReactNode, useState } from 'react'
 import { useLocation } from 'wouter'
 import { supabase } from '@/lib/supabase'
-import { LayoutDashboard, Package, TrendingUp, BarChart3, BookOpen, LogOut, Menu, X, MessageSquare, Gauge, Receipt } from 'lucide-react'
+import { LayoutDashboard, Package, TrendingUp, BarChart3, LogOut, Menu, X, MessageSquare, Gauge, Receipt } from 'lucide-react'
 import { Tooltip } from '@/components/ui/Hints'
 
 const NAV = [
@@ -12,7 +12,6 @@ const NAV = [
   { label: 'Meu MEI', icon: Gauge, path: '/meu-mei', desc: 'Limite do MEI, lembrete do DAS e faturamento para a declaração.' },
   { label: 'Relatórios', icon: BarChart3, path: '/reports', desc: 'Análises e histórico do seu negócio.' },
   { label: 'Contatos', icon: MessageSquare, path: '/contacts', desc: 'Mensagens recebidas pela sua loja pública.' },
-  { label: 'Como Usar', icon: BookOpen, path: '/como-usar', desc: 'Vídeos curtos ensinando a usar o sistema.' },
 ]
 
 interface AppShellProps {

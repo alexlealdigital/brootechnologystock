@@ -25,12 +25,11 @@ export default function Landing() {
           </span>
           <nav className="hidden md:flex items-center gap-7 text-sm text-muted-foreground">
             <a href="#recursos" className="hover:text-foreground transition-colors">Recursos</a>
-            <a href="/como-funciona" className="hover:text-foreground transition-colors">Como funciona</a>
             <a href="#planos" className="hover:text-foreground transition-colors">Planos</a>
           </nav>
           <div className="flex items-center gap-2">
+            <a href="/como-funciona" className="px-3 py-2 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">Como funciona</a>
             <Button variant="ghost" size="sm" onClick={entrar}>Entrar</Button>
-            <Button size="sm" className="bg-primary text-primary-foreground" onClick={comecar}>Começar grátis</Button>
           </div>
         </div>
       </header>

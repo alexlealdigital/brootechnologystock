@@ -44,8 +44,8 @@ export default function ComoFunciona() {
             Broo <span className="text-primary">Stock</span>
           </Link>
           <div className="flex items-center gap-2">
+            <span aria-current="page" className="px-3 py-2 rounded-lg text-sm font-medium text-primary">Como funciona</span>
             <Button variant="ghost" size="sm" onClick={() => navigate('/login')}>Entrar</Button>
-            <Button size="sm" className="bg-primary text-primary-foreground" onClick={() => navigate('/login?signup=1')}>Começar grátis</Button>
           </div>
         </div>
       </header>

@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react'
-import { Route, Switch, useLocation } from 'wouter'
+import { Redirect, Route, Switch, useLocation } from 'wouter'
 import { supabase } from '@/lib/supabase'
 import { InventoryProvider } from '@/contexts/InventoryContext'
 import { ThemeProvider } from '@/contexts/ThemeContext'
@@ -10,7 +10,6 @@ import Login from '@/pages/Login'
 import Landing from '@/pages/Landing'
 import ResetPassword from '@/pages/ResetPassword'
 import Home from '@/pages/Home'
-import ComoUsar from '@/pages/ComoUsar'
 import ComoFunciona from '@/pages/ComoFunciona'
 import Products from '@/pages/Products'
 import Movements from '@/pages/Movements'
@@ -214,7 +213,7 @@ function Router() {
           <Route path="/movements" component={Movements} />
           <Route path="/reports" component={Reports} />
           <Route path="/contacts" component={ContactsPanel} />
-          <Route path="/como-usar" component={ComoUsar} />
+          <Route path="/como-usar">{() => <Redirect to="/como-funciona" />}</Route>
           <Route path="/meu-mei" component={MeuMei} />
           <Route path="/despesas" component={Despesas} />
         </>
