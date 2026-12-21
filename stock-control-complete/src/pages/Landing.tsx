@@ -331,6 +331,7 @@ function ProEmBreve() {
       <p className="text-sm text-muted-foreground mt-2">Para quem precisa de mais:</p>
       <ul className="mt-3 space-y-2 text-sm text-muted-foreground flex-1">
         <li className="flex items-center gap-2"><Check size={15} className="text-amber-300" /> Emissão de nota fiscal</li>
+        <li className="flex items-center gap-2"><Check size={15} className="text-amber-300" /> Loja virtual conectada: a venda online baixa o estoque sozinha</li>
         <li className="flex items-center gap-2"><Check size={15} className="text-amber-300" /> Assistente com IA: pergunte sobre o seu negócio</li>
         <li className="flex items-center gap-2"><Check size={15} className="text-amber-300" /> Tudo do plano anual</li>
       </ul>
