@@ -343,7 +343,7 @@ export default function Home() {
 
       {/* Modal Canais/Entidades */}
       {showManageModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[110] p-4">
+        <div className="fixed inset-0 bg-black/50 flex items-start sm:items-center justify-center z-[110] p-4 overflow-y-auto">
           <Card className="w-full max-w-md p-6 relative">
             <button onClick={() => setShowManageModal(null)} className="absolute top-4 right-4"><X size={20} /></button>
             <h3 className="text-xl font-bold mb-4">Gerenciar {showManageModal === 'entities' ? 'Entidades' : 'Canais'}</h3>
@@ -374,7 +374,7 @@ export default function Home() {
       )}
 
       {showSettings && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[100] p-4">
+        <div className="fixed inset-0 bg-black/50 flex items-start sm:items-center justify-center z-[100] p-4 overflow-y-auto">
           <Card className="w-full max-w-sm p-6 relative bg-card">
             <button onClick={() => setShowSettings(false)} className="absolute top-4 right-4"><X size={20} /></button>
             <h3 className="text-xl font-bold mb-4">Taxas Operacionais (%)</h3>

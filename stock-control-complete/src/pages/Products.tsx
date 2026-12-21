@@ -146,7 +146,7 @@ export default function Products() {
 
       {/* Modal de Categoria */}
       {showCatModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[110] p-4">
+        <div className="fixed inset-0 bg-black/50 flex items-start sm:items-center justify-center z-[110] p-4 overflow-y-auto">
           <Card className="w-full max-w-md p-6 relative">
             <button onClick={() => setShowCatModal(false)} className="absolute top-4 right-4"><X size={20} /></button>
             <h3 className="text-xl font-bold mb-4">Gerenciar Categorias</h3>
@@ -167,7 +167,7 @@ export default function Products() {
       )}
 
       {showModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[100] p-4 overflow-y-auto">
+        <div className="fixed inset-0 bg-black/50 flex items-start sm:items-center justify-center z-[100] p-4 overflow-y-auto">
           <Card className="w-full max-w-2xl bg-card p-6 relative my-8">
             <button onClick={() => setShowModal(false)} className="absolute top-4 right-4 hover:bg-secondary p-1 rounded"><X size={20} /></button>
             <h3 className="text-xl font-bold mb-6">{editingId ? 'Editar' : 'Novo'} Produto</h3>

@@ -129,7 +129,7 @@ export default function Movements() {
         </Card>
 
       {showModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[100] p-4 overflow-y-auto">
+        <div className="fixed inset-0 bg-black/50 flex items-start sm:items-center justify-center z-[100] p-4 overflow-y-auto">
           <Card className="w-full max-w-lg bg-card p-6 relative my-8">
             <button onClick={() => setShowModal(false)} className="absolute top-4 right-4"><X size={20} /></button>
             <h3 className="text-xl font-bold mb-6">{editingId ? 'Editar' : 'Nova'} Movimentação</h3>

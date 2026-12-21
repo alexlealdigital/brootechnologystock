@@ -22,6 +22,15 @@ export const VIDEOS: VideoComoFunciona[] = [
       'Cadastre os produtos com custo e preço, registre as vendas e lance as despesas: o Painel mostra o lucro real, já sem as taxas do cartão e do Pix. O BrooStock avisa o estoque baixo e, no Meu MEI, acompanha o limite do ano, lembra o DAS e soma o faturamento para a declaração.',
     acao: { texto: 'Comece grátis · 7 dias', href: '/login?signup=1' },
   },
+  {
+    slug: 'cadastrar-produto',
+    rotulo: 'Cadastrar produto',
+    titulo: 'Cadastrando seu primeiro produto',
+    duracao: '81 segundos',
+    descricao:
+      'Campo a campo: nome, SKU, categoria, preço de custo e de venda, estoque atual e mínimo, foto e tags. Diz o que é cada um, o que é opcional e o que escrever. No fim, o produto aparece na lista, pronto para vender.',
+    acao: { texto: 'Comece grátis · 7 dias', href: '/login?signup=1' },
+  },
 ]
 
 export function videoDoEndereco(hash: string): VideoComoFunciona {
