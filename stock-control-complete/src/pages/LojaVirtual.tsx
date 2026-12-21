@@ -1,0 +1,157 @@
+import { useEffect, useState } from 'react'
+import { toast } from 'sonner'
+import { CheckCircle2, ExternalLink, Copy, Store, Wallet, Package, Loader2, Unplug } from 'lucide-react'
+import { AppShell } from '@/components/AppShell'
+import { Button } from '@/components/ui/Button'
+import { supabase } from '@/lib/supabase'
+import { conectarMercadoPago, desconectarMercadoPago, statusConexao, type StatusConexao } from '@/lib/conecta'
+
+type Pedido = { id: string; status: string; total: number; comprador_nome: string | null; criado_em: string; forma_pagamento: string | null }
+
+const MSG_RETORNO: Record<string, [string, 'ok' | 'erro']> = {
+  ok: ['Mercado Pago conectado! As vendas da loja caem direto na sua conta.', 'ok'],
+  cancelado: ['Conexão cancelada. Você pode conectar quando quiser.', 'erro'],
+  expirou: ['O link de conexão expirou. Toque em Conectar de novo.', 'erro'],
+  erro: ['Não deu para conectar agora. Tente de novo em instantes.', 'erro'],
+}
+const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+const ROTULO_STATUS: Record<string, string> = { pendente: 'Aguardando pagamento', pago: 'Pago', recusado: 'Recusado', cancelado: 'Cancelado', divergente: 'Conferir' }
+
+/** Loja virtual (Pro): conecta o Mercado Pago do lojista e mostra o link e os pedidos. */
+export default function LojaVirtual() {
+  const [st, setSt] = useState<StatusConexao | null>(null)
+  const [uid, setUid] = useState<string>('')
+  const [pedidos, setPedidos] = useState<Pedido[]>([])
+  const [ocupado, setOcupado] = useState(false)
+  const [aviso, setAviso] = useState<'pro' | 'configuracao' | null>(null)
+
+  async function carregar() {
+    const { data } = await supabase.auth.getUser()
+    setUid(data.user?.id ?? '')
+    setSt(await statusConexao())
+    const { data: ps } = await supabase.from('pedidos_loja')
+      .select('id,status,total,comprador_nome,criado_em,forma_pagamento').order('criado_em', { ascending: false }).limit(20)
+    setPedidos((ps as Pedido[]) ?? [])
+  }
+
+  useEffect(() => {
+    carregar()
+    const q = new URLSearchParams(window.location.search).get('mp')
+    if (q && MSG_RETORNO[q]) {
+      const [m, tipo] = MSG_RETORNO[q]
+      if (tipo === 'ok') toast.success(m); else toast.error(m)
+      history.replaceState(null, '', '/integracoes')
+    }
+  }, [])
+
+  const link = uid ? `${window.location.origin}/loja/${uid}` : ''
+
+  async function conectar() {
+    setOcupado(true)
+    const r = await conectarMercadoPago()
+    if (r !== 'ok') {
+      setOcupado(false)
+      if (r === 'pro' || r === 'configuracao') setAviso(r)
+      else toast.error('Não deu para abrir o Mercado Pago. Tente de novo.')
+    }
+  }
+
+  async function desconectar() {
+    if (!confirm('Desconectar o Mercado Pago? A loja volta a mostrar só o botão de WhatsApp até você conectar de novo.')) return
+    if (await desconectarMercadoPago()) { toast.success('Mercado Pago desconectado.'); carregar() }
+    else toast.error('Não deu para desconectar agora.')
+  }
+
+  return (
+    <AppShell title="Loja virtual">
+      <div className="max-w-3xl mx-auto space-y-5">
+        <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm leading-relaxed">
+          Sua loja vende pela internet e o dinheiro cai <strong>direto na sua conta Mercado Pago</strong>, sem comissão do BrooStock.
+          Cada venda paga baixa o estoque e entra no lucro sozinha.
+        </div>
+
+        {st && !st.disponivel && (
+          <div className="rounded-xl border border-amber-400/40 bg-amber-400/10 p-4 text-sm">
+            A loja virtual ainda está sendo ativada na sua conta. Tente de novo mais tarde.
+          </div>
+        )}
+
+        {/* Passo 1: Mercado Pago */}
+        <section className="rounded-xl border border-border/60 bg-card/40 p-5">
+          <div className="flex items-start gap-3">
+            <Wallet className="text-primary shrink-0 mt-0.5" size={22} />
+            <div className="flex-1 min-w-0">
+              <h2 className="font-semibold">1. Conecte sua conta Mercado Pago</h2>
+              {st?.conectado ? (
+                <>
+                  <p className="mt-1 text-sm text-emerald-400 flex items-center gap-1.5"><CheckCircle2 size={16} /> Conectada{st.desde ? ` desde ${new Date(st.desde).toLocaleDateString('pt-BR')}` : ''}.</p>
+                  <button onClick={desconectar} className="mt-3 text-xs text-muted-foreground hover:text-red-400 inline-flex items-center gap-1"><Unplug size={14} /> Desconectar</button>
+                </>
+              ) : (
+                <>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Não tem conta? Crie grátis no app do Mercado Pago, com o seu CPF ou o CNPJ do MEI. Depois toque em Conectar e autorize o BrooStock.
+                  </p>
+                  <Button onClick={conectar} disabled={ocupado || !st?.disponivel} className="mt-3 bg-primary text-primary-foreground">
+                    {ocupado ? <><Loader2 size={16} className="animate-spin" /> Abrindo…</> : 'Conectar Mercado Pago'}
+                  </Button>
+                  {aviso === 'pro' && <p className="mt-3 text-sm text-amber-300">A loja virtual faz parte do plano Pro, que chega em breve. Entre na lista de aviso na página de planos.</p>}
+                  {aviso === 'configuracao' && <p className="mt-3 text-sm text-amber-300">A conexão com o Mercado Pago está em manutenção. Tente de novo mais tarde.</p>}
+                </>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* Passo 2: produtos */}
+        <section className="rounded-xl border border-border/60 bg-card/40 p-5">
+          <div className="flex items-start gap-3">
+            <Package className="text-primary shrink-0 mt-0.5" size={22} />
+            <div>
+              <h2 className="font-semibold">2. Publique os produtos</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Em Produtos, toque em Publicar no que você quer vender na loja. Preço e estoque vêm do BrooStock: produto sem estoque não é vendido.</p>
+            </div>
+          </div>
+        </section>
+
+        {/* Passo 3: link */}
+        <section className="rounded-xl border border-border/60 bg-card/40 p-5">
+          <div className="flex items-start gap-3">
+            <Store className="text-primary shrink-0 mt-0.5" size={22} />
+            <div className="flex-1 min-w-0">
+              <h2 className="font-semibold">3. Divulgue o link da sua loja</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Coloque na bio do Instagram e mande no WhatsApp.</p>
+              {link && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <code className="text-xs bg-secondary/40 border border-border rounded-md px-2.5 py-2 break-all flex-1 min-w-0">{link}</code>
+                  <Button variant="outline" size="sm" onClick={() => { navigator.clipboard?.writeText(link); toast.success('Link copiado.') }}><Copy size={14} /> Copiar</Button>
+                  <a href={link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-primary px-2"><ExternalLink size={14} /> Abrir</a>
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* Pedidos */}
+        <section className="rounded-xl border border-border/60 bg-card/40 p-5">
+          <h2 className="font-semibold">Pedidos da loja</h2>
+          {pedidos.length === 0 ? (
+            <p className="mt-2 text-sm text-muted-foreground">Nenhum pedido ainda. Quando alguém comprar, aparece aqui, e a venda entra sozinha em Movimentações.</p>
+          ) : (
+            <ul className="mt-3 divide-y divide-border/50">
+              {pedidos.map(p => (
+                <li key={p.id} className="py-2.5 flex items-center justify-between gap-3 text-sm">
+                  <div className="min-w-0">
+                    <p className="font-medium truncate">{p.comprador_nome || 'Cliente'}</p>
+                    <p className="text-xs text-muted-foreground">{new Date(p.criado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })} · {ROTULO_STATUS[p.status] ?? p.status}</p>
+                  </div>
+                  <span className={`font-semibold shrink-0 ${p.status === 'pago' ? 'text-emerald-400' : 'text-muted-foreground'}`}>{brl(Number(p.total))}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </AppShell>
+  )
+}

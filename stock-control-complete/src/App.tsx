@@ -11,6 +11,7 @@ import Landing from '@/pages/Landing'
 import ResetPassword from '@/pages/ResetPassword'
 import Home from '@/pages/Home'
 import ComoFunciona from '@/pages/ComoFunciona'
+import LojaVirtual from '@/pages/LojaVirtual'
 import Products from '@/pages/Products'
 import Movements from '@/pages/Movements'
 import Reports from '@/pages/Reports'
@@ -216,6 +217,7 @@ function Router() {
           <Route path="/como-usar">{() => <Redirect to="/como-funciona" />}</Route>
           <Route path="/meu-mei" component={MeuMei} />
           <Route path="/despesas" component={Despesas} />
+          <Route path="/integracoes" component={LojaVirtual} />
         </>
       ) : (
         <Route path="*" component={RedirectToLogin} />

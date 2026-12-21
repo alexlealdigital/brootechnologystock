@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
-import { MessageCircle, Mail, Search, ArrowLeft, Store } from 'lucide-react'
+import { MessageCircle, Mail, Search, ArrowLeft, Store, ShoppingBag, Minus, Plus, X, Loader2 } from 'lucide-react'
+import { finalizarCompra, lojaAceitaPagamento } from '@/lib/conecta'
 import { useLocation, useParams } from 'wouter'
 import { toast } from 'sonner'
 
@@ -16,6 +17,15 @@ interface Product {
   unit_price: number
   sku: string
   category?: string
+  quantity?: number
+}
+
+const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+const precoDe = (p: Product) => Number(p.sale_price || p.unit_price)
+const RETORNO: Record<string, [string, string]> = {
+  ok: ['Pagamento aprovado!', 'Obrigado pela compra. O vendedor já recebeu o seu pedido.'],
+  pendente: ['Pagamento em análise', 'Assim que o Mercado Pago confirmar, o vendedor recebe o seu pedido.'],
+  falhou: ['O pagamento não foi concluído', 'Nada foi cobrado. Você pode tentar de novo.'],
 }
 
 export default function StoreCatalog() {
@@ -33,6 +43,28 @@ export default function StoreCatalog() {
   const [isLoading, setIsLoading] = useState(true)
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
   const [showContactModal, setShowContactModal] = useState(false)
+  // Loja virtual (Pro): carrinho e pagamento no Mercado Pago do vendedor
+  const [aceitaPagamento, setAceitaPagamento] = useState(false)
+  const [carrinho, setCarrinho] = useState<Record<string, number>>({})
+  const [carrinhoAberto, setCarrinhoAberto] = useState(false)
+  const [retorno] = useState(() => new URLSearchParams(window.location.search).get('status'))
+
+  useEffect(() => {
+    if (sellerId) lojaAceitaPagamento(sellerId).then(setAceitaPagamento)
+  }, [sellerId])
+
+  const adicionar = (p: Product) => {
+    setCarrinho(c => {
+      const atual = c[p.id] || 0
+      const max = Math.max(0, Number(p.quantity ?? 99))
+      if (atual >= max) { toast.error('Não há mais unidades em estoque.'); return c }
+      return { ...c, [p.id]: atual + 1 }
+    })
+    toast.success('Adicionado ao carrinho.')
+  }
+  const itensCarrinho = products.filter(p => carrinho[p.id]).map(p => ({ p, qtd: carrinho[p.id] }))
+  const totalCarrinho = itensCarrinho.reduce((s, i) => s + precoDe(i.p) * i.qtd, 0)
+  const qtdCarrinho = itensCarrinho.reduce((s, i) => s + i.qtd, 0)
 
   // Carregar produtos publicados — só os do vendedor (sellerId) desta loja
   useEffect(() => {
@@ -122,7 +154,7 @@ export default function StoreCatalog() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-gray-50 text-gray-900">
       {/* Header */}
       <div className="bg-white border-b">
         <div className="max-w-7xl mx-auto px-4 py-6">
@@ -151,18 +183,18 @@ export default function StoreCatalog() {
       </div>
 
       <div className="max-w-7xl mx-auto px-4 py-8">
-        <div className="flex gap-8">
-          {/* Sidebar - Filtros */}
-          <div className="w-48 flex-shrink-0">
-            <div className="bg-white rounded-lg p-6 sticky top-4">
-              <h3 className="font-semibold mb-4">Categorias</h3>
-              <div className="space-y-2">
+        <div className="flex flex-col md:flex-row gap-4 md:gap-8">
+          {/* Filtros: chips roláveis no celular, coluna no computador */}
+          <div className="md:w-48 md:flex-shrink-0 min-w-0">
+            <div className="md:bg-white md:rounded-lg md:p-6 md:sticky md:top-4">
+              <h3 className="font-semibold mb-4 hidden md:block">Categorias</h3>
+              <div className="flex md:block gap-2 md:space-y-2 overflow-x-auto pb-1 md:pb-0">
                 <button
                   onClick={() => setSelectedCategory('all')}
-                  className={`block w-full text-left px-3 py-2 rounded transition ${
+                  className={`shrink-0 whitespace-nowrap md:block md:w-full text-left px-3 py-2 rounded transition ${
                     selectedCategory === 'all'
                       ? 'bg-black text-white'
-                      : 'hover:bg-gray-100'
+                      : 'bg-white md:bg-transparent hover:bg-gray-100'
                   }`}
                 >
                   Todos os Produtos
@@ -171,10 +203,10 @@ export default function StoreCatalog() {
                   <button
                     key={cat}
                     onClick={() => setSelectedCategory(cat)}
-                    className={`block w-full text-left px-3 py-2 rounded transition ${
+                    className={`shrink-0 whitespace-nowrap md:block md:w-full text-left px-3 py-2 rounded transition ${
                       selectedCategory === cat
                         ? 'bg-black text-white'
-                        : 'hover:bg-gray-100'
+                        : 'bg-white md:bg-transparent hover:bg-gray-100'
                     }`}
                   >
                     {cat}
@@ -185,7 +217,7 @@ export default function StoreCatalog() {
           </div>
 
           {/* Grid de Produtos */}
-          <div className="flex-1">
+          <div className="flex-1 min-w-0">
             {isLoading ? (
               <div className="flex items-center justify-center h-96">
                 <p className="text-gray-500">Carregando produtos...</p>
@@ -195,7 +227,7 @@ export default function StoreCatalog() {
                 <p className="text-gray-500">Nenhum produto encontrado</p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6 pb-24">
                 {filteredProducts.map(product => (
                   <div
                     key={product.id}
@@ -257,6 +289,19 @@ export default function StoreCatalog() {
 
                       {/* Botões de Ação */}
                       <div className="space-y-2">
+                        {aceitaPagamento && (
+                          Number(product.quantity ?? 1) > 0 ? (
+                            <button
+                              onClick={() => adicionar(product)}
+                              className="w-full flex items-center justify-center gap-2 bg-black hover:bg-gray-800 text-white py-2.5 rounded font-medium transition"
+                            >
+                              <ShoppingBag className="w-4 h-4" />
+                              Comprar
+                            </button>
+                          ) : (
+                            <p className="w-full text-center text-sm text-gray-500 py-2 border rounded">Esgotado</p>
+                          )
+                        )}
                         <button
                           onClick={() => handleWhatsApp(product)}
                           className="w-full flex items-center justify-center gap-2 bg-green-500 hover:bg-green-600 text-white py-2 rounded transition"
@@ -280,6 +325,34 @@ export default function StoreCatalog() {
           </div>
         </div>
       </div>
+
+      {retorno && RETORNO[retorno] && (
+        <div className="fixed top-4 inset-x-4 z-50 mx-auto max-w-md rounded-xl bg-white shadow-xl border p-4">
+          <p className="font-semibold">{RETORNO[retorno][0]}</p>
+          <p className="text-sm text-gray-600 mt-1">{RETORNO[retorno][1]}</p>
+          <button onClick={() => { history.replaceState(null, '', window.location.pathname); location.reload() }} className="mt-3 text-sm text-blue-600">Continuar comprando</button>
+        </div>
+      )}
+
+      {aceitaPagamento && qtdCarrinho > 0 && !carrinhoAberto && (
+        <button
+          onClick={() => setCarrinhoAberto(true)}
+          className="fixed bottom-4 inset-x-4 z-40 mx-auto max-w-md flex items-center justify-between gap-3 rounded-xl bg-black text-white px-5 py-4 shadow-2xl"
+        >
+          <span className="flex items-center gap-2 font-medium"><ShoppingBag className="w-5 h-5" /> Ver carrinho ({qtdCarrinho})</span>
+          <span className="font-semibold">{brl(totalCarrinho)}</span>
+        </button>
+      )}
+
+      {carrinhoAberto && sellerId && (
+        <Carrinho
+          seller={sellerId}
+          itens={itensCarrinho}
+          total={totalCarrinho}
+          onQtd={(id, qtd) => setCarrinho(c => { const n = { ...c }; if (qtd <= 0) delete n[id]; else n[id] = qtd; return n })}
+          onClose={() => setCarrinhoAberto(false)}
+        />
+      )}
 
       {/* Modal de Contato */}
       {showContactModal && selectedProduct && (
@@ -412,6 +485,71 @@ function ContactModal({
           </div>
         </form>
       </div>
+    </div>
+  )
+}
+
+// Carrinho da loja virtual: nome e e-mail do comprador e pagamento no Mercado Pago do vendedor
+function Carrinho({ seller, itens, total, onQtd, onClose }: {
+  seller: string
+  itens: { p: Product; qtd: number }[]
+  total: number
+  onQtd: (id: string, qtd: number) => void
+  onClose: () => void
+}) {
+  const [nome, setNome] = useState('')
+  const [email, setEmail] = useState('')
+  const [enviando, setEnviando] = useState(false)
+
+  async function pagar(e: React.FormEvent) {
+    e.preventDefault()
+    if (!itens.length) return
+    setEnviando(true)
+    const r = await finalizarCompra(seller, itens.map(i => ({ id: i.p.id, qtd: i.qtd })), nome.trim(), email.trim())
+    if (r.url) { window.location.href = r.url; return }
+    setEnviando(false)
+    if (r.erro === 'estoque') toast.error(`${r.produto}: só ${r.disponivel} em estoque.`)
+    else if (r.erro === 'comprador') toast.error('Confira o seu nome e e-mail.')
+    else if (r.erro === 'indisponivel') toast.error('Um produto saiu da loja. Atualize a página.')
+    else if (r.erro === 'sem_pagamento') toast.error('Esta loja não está recebendo pagamentos agora. Fale com o vendedor pelo WhatsApp.')
+    else toast.error('Não deu para abrir o pagamento. Tente de novo.')
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4 z-50 overflow-y-auto" role="dialog" aria-modal="true" aria-label="Carrinho">
+      <form onSubmit={pagar} className="bg-white text-gray-900 w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-5 max-h-[92vh] overflow-y-auto">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-xl font-semibold">Seu carrinho</h2>
+          <button type="button" onClick={onClose} aria-label="Fechar" className="p-2 -mr-2"><X className="w-5 h-5" /></button>
+        </div>
+        <ul className="divide-y">
+          {itens.map(({ p, qtd }) => (
+            <li key={p.id} className="py-3 flex items-center gap-3">
+              {p.image_url ? <img src={p.image_url} alt="" className="w-14 h-14 rounded object-cover" /> : <div className="w-14 h-14 rounded bg-gray-200" />}
+              <div className="flex-1 min-w-0">
+                <p className="font-medium truncate">{p.site_title || p.name}</p>
+                <p className="text-sm text-gray-600">{brl(precoDe(p))}</p>
+              </div>
+              <div className="flex items-center gap-1">
+                <button type="button" aria-label="Menos um" onClick={() => onQtd(p.id, qtd - 1)} className="w-10 h-10 rounded border border-gray-300 flex items-center justify-center"><Minus className="w-4 h-4" /></button>
+                <span className="w-7 text-center font-medium">{qtd}</span>
+                <button type="button" aria-label="Mais um" onClick={() => onQtd(p.id, Math.min(qtd + 1, Number(p.quantity ?? 99)))} className="w-10 h-10 rounded border border-gray-300 flex items-center justify-center"><Plus className="w-4 h-4" /></button>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className="flex items-center justify-between py-3 border-t font-semibold">
+          <span>Total</span><span>{brl(total)}</span>
+        </div>
+        <div className="space-y-3">
+          <input required value={nome} onChange={e => setNome(e.target.value)} placeholder="Seu nome" autoComplete="name" maxLength={120} className="w-full h-12 rounded-lg border border-gray-300 px-3 bg-white text-gray-900 placeholder:text-gray-400" />
+          <input required type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="Seu e-mail" autoComplete="email" inputMode="email" className="w-full h-12 rounded-lg border border-gray-300 px-3 bg-white text-gray-900 placeholder:text-gray-400" />
+        </div>
+        <Button type="submit" disabled={enviando || !itens.length} className="w-full mt-4 h-12 bg-black hover:bg-gray-800 text-white">
+          {enviando ? <><Loader2 className="w-4 h-4 animate-spin" /> Abrindo o pagamento…</> : 'Pagar com Mercado Pago'}
+        </Button>
+        <p className="text-xs text-gray-500 text-center mt-3">Pix, cartão ou boleto. O pagamento é feito no Mercado Pago, direto para o vendedor.</p>
+      </form>
     </div>
   )
 }

@@ -10,6 +10,7 @@ const NAV = [
   { label: 'Movimentações', icon: TrendingUp, path: '/movements', desc: 'Registre entradas e saídas (compras e vendas).' },
   { label: 'Despesas', icon: Receipt, path: '/despesas', desc: 'Aluguel, contas e outros gastos que entram no seu lucro.' },
   { label: 'Meu MEI', icon: Gauge, path: '/meu-mei', desc: 'Limite do MEI, lembrete do DAS e faturamento para a declaração.' },
+  // Loja virtual (Pro, /integracoes): fora do menu até o lançamento do Pro. Para testar, abra o endereço direto.
   { label: 'Relatórios', icon: BarChart3, path: '/reports', desc: 'Análises e histórico do seu negócio.' },
   { label: 'Contatos', icon: MessageSquare, path: '/contacts', desc: 'Mensagens recebidas pela sua loja pública.' },
 ]

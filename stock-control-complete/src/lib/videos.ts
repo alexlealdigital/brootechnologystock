@@ -40,6 +40,15 @@ export const VIDEOS: VideoComoFunciona[] = [
       'Do menu ao Salvar: escolha o produto, deixe Saída e Venda, informe a quantidade, o preço (com desconto, se deu) e a forma de pagamento. O estoque baixa na hora e o lucro, já sem a taxa, aparece no Painel.',
     acao: { texto: 'Comece grátis · 7 dias', href: '/login?signup=1' },
   },
+  {
+    slug: 'lancar-despesa',
+    rotulo: 'Lançar despesa',
+    titulo: 'Lançando uma despesa',
+    duracao: '56 segundos',
+    descricao:
+      'Descrição, valor, data e tipo do gasto. Marque "Repete todo mês" nas contas fixas, como aluguel e internet, e o BrooStock lança sozinho. O lucro do Painel já sai com a despesa descontada, e a conta que acabou você encerra com um toque.',
+    acao: { texto: 'Comece grátis · 7 dias', href: '/login?signup=1' },
+  },
 ]
 
 export function videoDoEndereco(hash: string): VideoComoFunciona {
