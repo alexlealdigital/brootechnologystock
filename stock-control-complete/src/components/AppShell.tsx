@@ -103,7 +103,7 @@ export function AppShell({ title, actions, children }: AppShellProps) {
             >
               <Menu size={20} />
             </button>
-            <h2 className="text-lg font-semibold truncate" style={{ fontFamily: 'Poppins' }}>
+            <h2 className="text-base md:text-lg font-semibold truncate" style={{ fontFamily: 'Poppins' }}>
               {title}
             </h2>
           </div>

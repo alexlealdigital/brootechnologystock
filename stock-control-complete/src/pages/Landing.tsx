@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase'
 import { Button } from '@/components/ui/Button'
 import {
   Wallet, TrendingUp, BarChart3, Package, AlertTriangle, Smartphone,
-  Store, ArrowRight, Check, ShieldCheck, Zap, Receipt, Tag, ArrowDownLeft, ArrowUpRight, Gauge, Sparkles, BellRing,
+  Store, ArrowRight, Check, ShieldCheck, Zap, Receipt, Tag, ArrowDownLeft, ArrowUpRight, Gauge, Sparkles, BellRing, PlayCircle,
 } from 'lucide-react'
 import {
   PLANO_MENSAL_PRECO_LABEL, PLANO_ANUAL_TOTAL_LABEL, PLANO_ANUAL_MENSAL_LABEL,
@@ -25,7 +25,7 @@ export default function Landing() {
           </span>
           <nav className="hidden md:flex items-center gap-7 text-sm text-muted-foreground">
             <a href="#recursos" className="hover:text-foreground transition-colors">Recursos</a>
-            <a href="#como" className="hover:text-foreground transition-colors">Como funciona</a>
+            <a href="/como-funciona" className="hover:text-foreground transition-colors">Como funciona</a>
             <a href="#planos" className="hover:text-foreground transition-colors">Planos</a>
           </nav>
           <div className="flex items-center gap-2">
@@ -59,6 +59,9 @@ export default function Landing() {
                 Já tenho conta
               </Button>
             </div>
+            <a href="/como-funciona" className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline underline-offset-4">
+              <PlayCircle size={18} aria-hidden="true" /> Como funciona: veja em vídeo
+            </a>
             <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
               <span className="flex items-center gap-1.5"><Check size={14} className="text-primary" /> Dados em tempo real</span>
               <span className="flex items-center gap-1.5"><Check size={14} className="text-primary" /> Funciona no celular</span>
@@ -110,8 +113,21 @@ export default function Landing() {
       <section id="como" className="bg-card/30 border-y border-border/50">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-20">
           <div className="text-center mb-12">
-            <h2 className="text-3xl font-bold" style={{ fontFamily: 'Poppins' }}>Comece em três passos</h2>
+            <h2 className="text-3xl font-bold" style={{ fontFamily: 'Poppins' }}>Veja em um minuto</h2>
+            <p className="mt-3 text-muted-foreground">Do cadastro do produto ao lucro real, com o limite do MEI no mesmo lugar.</p>
           </div>
+          <div className="mx-auto mb-14 w-full max-w-[300px] rounded-2xl overflow-hidden border border-border/60 shadow-2xl shadow-black/40 bg-black/40">
+            <video
+              className="block w-full aspect-[9/16]"
+              src="/videos/visao-geral.mp4"
+              poster="/videos/visao-geral.webp"
+              controls
+              playsInline
+              preload="none"
+              aria-label="Vídeo: como o BrooStock funciona"
+            />
+          </div>
+          <h3 className="text-center text-2xl font-bold mb-8" style={{ fontFamily: 'Poppins' }}>Comece em três passos</h3>
           <div className="grid md:grid-cols-3 gap-6">
             <Step n="1" icon={<Tag size={20} />} title="Cadastre seus produtos"
               desc="Nome, SKU, custo, preço, estoque mínimo e foto. Em minutos seu catálogo está pronto." />

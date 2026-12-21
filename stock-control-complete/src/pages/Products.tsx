@@ -187,7 +187,7 @@ export default function Products() {
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="block text-sm font-medium mb-1">SKU *</label>
-                      <Input value={formData.sku} onChange={e => setFormData({...formData, sku: e.target.value})} required placeholder="Branca G" />
+                      <Input value={formData.sku} onChange={e => setFormData({...formData, sku: e.target.value})} required placeholder="Ex: LEG-PRETA-M" />
                     </div>
                     <div>
                       <label className="block text-sm font-medium mb-1">Categoria</label>

@@ -219,8 +219,8 @@ export default function Home() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
           {/* Tendência */}
           <Card className="p-6 lg:col-span-2">
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="text-md font-bold flex items-center gap-2"><TrendingUp size={18} className="text-primary" /> Faturamento × Lucro</h3>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 mb-2">
+              <h3 className="text-md font-bold flex items-center gap-2 whitespace-nowrap"><TrendingUp size={18} className="text-primary" /> Faturamento × Lucro</h3>
               {stats.trend.length >= 2 && (
                 <div className="flex items-center gap-4 text-xs text-muted-foreground">
                   <span className="flex items-center gap-1.5"><span className="w-3 h-0.5 bg-primary inline-block" /> Faturamento</span>
@@ -327,7 +327,7 @@ export default function Home() {
                     </div>
                     <div className="min-w-0">
                       <p className="text-sm font-medium truncate">{productName(m.product_id)}</p>
-                      <p className="text-xs text-muted-foreground capitalize">{m.reason} · {entrada ? 'entrada' : 'saída'}</p>
+                      <p className="text-xs text-muted-foreground">{ROTULO_MOTIVO[m.reason] ?? m.reason} · {entrada ? 'entrada' : 'saída'}</p>
                     </div>
                   </div>
                   <div className="text-right shrink-0">
@@ -380,7 +380,7 @@ export default function Home() {
             <h3 className="text-xl font-bold mb-4">Taxas Operacionais (%)</h3>
             {Object.entries(fees).map(([name, val]: any) => (
               <div key={name} className="mb-3">
-                <label className="block text-sm capitalize mb-1">{name}</label>
+                <label className="block text-sm mb-1">{ROTULO_TAXA[name] ?? name}</label>
                 <Input type="number" step="0.01" value={val} onChange={e => setFees({ ...fees, [name]: parseFloat(e.target.value) || 0 })} />
               </div>
             ))}
@@ -391,6 +391,9 @@ export default function Home() {
     </AppShell>
   )
 }
+
+const ROTULO_MOTIVO: Record<string, string> = { compra: 'Compra', venda: 'Venda', devolucao: 'Devolução' }
+const ROTULO_TAXA: Record<string, string> = { credito: 'Crédito', debito: 'Débito', pix: 'Pix', boleto: 'Boleto', dinheiro: 'Dinheiro' }
 
 function StatCard({ title, value, icon, color = '', hint }: any) {
   return (

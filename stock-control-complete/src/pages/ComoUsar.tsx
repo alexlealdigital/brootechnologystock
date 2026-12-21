@@ -4,6 +4,8 @@ import { Play, Clock, PlayCircle, HelpCircle } from 'lucide-react'
 
 type Video = {
   youtubeId: string // deixe vazio ('') enquanto o vídeo não estiver pronto
+  src?: string // vídeo hospedado no próprio app (vertical, padrão "passo a passo"); tem prioridade sobre o YouTube
+  poster?: string
   title: string
   category: 'Primeiros passos' | 'Produtos' | 'Vendas' | 'Financeiro'
   level: 'Iniciante' | 'Intermediário'
@@ -15,7 +17,7 @@ type Video = {
 // Para adicionar/editar: troque o youtubeId pelo ID do vídeo no YouTube
 // (a parte depois de "watch?v="). Use vídeos "Não listados".
 const VIDEOS: Video[] = [
-  { youtubeId: '', title: 'Visão geral: o que é o BrooStock', category: 'Primeiros passos', level: 'Iniciante', duration: '1:00', desc: 'Um tour rápido pelo sistema em 1 minuto.' },
+  { youtubeId: '', src: '/videos/visao-geral.mp4', poster: '/videos/visao-geral.webp', title: 'Visão geral: o que é o BrooStock', category: 'Primeiros passos', level: 'Iniciante', duration: '1:06', desc: 'Tudo o que o BrooStock faz por você, em um minuto.' },
   { youtubeId: '', title: 'Cadastrando seu primeiro produto', category: 'Produtos', level: 'Iniciante', duration: '2:00', desc: 'SKU, custo, preço, estoque mínimo e foto.' },
   { youtubeId: '', title: 'Registrando uma venda e uma compra', category: 'Vendas', level: 'Iniciante', duration: '2:30', desc: 'Movimentações com canal e meio de pagamento.' },
   { youtubeId: '', title: 'Entendendo o Painel: faturamento, lucro e margem', category: 'Financeiro', level: 'Intermediário', duration: '2:30', desc: 'Como ler os números e usar o filtro de período.' },
@@ -71,6 +73,8 @@ function VideoCard({ v }: { v: Video }) {
   const [playing, setPlaying] = useState(false)
   const has = !!v.youtubeId
 
+  if (v.src) return <VideoProprio v={v} />
+
   return (
     <div className="rounded-2xl border border-border/50 bg-card/40 overflow-hidden flex flex-col hover:border-primary/40 transition-colors">
       <div className="relative aspect-video bg-secondary/30">
@@ -112,6 +116,45 @@ function VideoCard({ v }: { v: Video }) {
           <span className="flex items-center gap-1 shrink-0"><Clock size={12} /> {v.duration}</span>
         </div>
       </div>
+    </div>
+  )
+}
+
+function Rodape({ v }: { v: Video }) {
+  return (
+    <div className="p-4 flex-1 flex flex-col">
+      <h3 className="font-semibold text-sm leading-snug">{v.title}</h3>
+      {v.desc && <p className="text-xs text-muted-foreground mt-1 flex-1">{v.desc}</p>}
+      <div className="flex items-center justify-between mt-3 text-xs text-muted-foreground">
+        <span className="truncate">{v.category} · {v.level}</span>
+        <span className="flex items-center gap-1 shrink-0"><Clock size={12} /> {v.duration}</span>
+      </div>
+    </div>
+  )
+}
+
+/** Vídeo vertical hospedado no app: pôster com play; ao tocar, toca ali mesmo com som. */
+function VideoProprio({ v }: { v: Video }) {
+  const [playing, setPlaying] = useState(false)
+  return (
+    <div className="rounded-2xl border border-primary/30 bg-card/40 overflow-hidden flex flex-col hover:border-primary/50 transition-colors sm:row-span-2">
+      <div className="relative bg-black/40 flex justify-center">
+        <div className="relative w-full max-w-[300px] aspect-[9/16]">
+          {playing ? (
+            <video className="absolute inset-0 w-full h-full" src={v.src} poster={v.poster} controls autoPlay playsInline preload="auto" />
+          ) : (
+            <button onClick={() => setPlaying(true)} className="group absolute inset-0 w-full h-full" aria-label={`Assistir: ${v.title}`}>
+              {v.poster && <img src={v.poster} alt="" className="w-full h-full object-cover" loading="lazy" />}
+              <span className="absolute inset-0 bg-black/20 group-hover:bg-black/35 transition-colors flex items-center justify-center">
+                <span className="w-16 h-16 rounded-full bg-primary/90 group-hover:bg-primary flex items-center justify-center shadow-lg">
+                  <Play className="text-white ml-0.5" size={28} fill="currentColor" />
+                </span>
+              </span>
+            </button>
+          )}
+        </div>
+      </div>
+      <Rodape v={v} />
     </div>
   )
 }

@@ -8,6 +8,9 @@ import { Plus, X, Pen, Trash2, Users, ShoppingBag, Image as ImageIcon } from 'lu
 import { Footer } from '@/components/ui/Footer'
 import { AppShell } from '@/components/AppShell'
 
+
+const ROTULO_PAGAMENTO: Record<string, string> = { credito: 'Crédito', debito: 'Débito', pix: 'Pix', boleto: 'Boleto' }
+
 export default function Movements() {
   const { products, movements, entities, channels, addMovement, updateMovement, deleteMovement, isLoaded } = useInventoryContext()
 
@@ -105,7 +108,7 @@ export default function Movements() {
                         <span className="font-medium">{product?.name || 'Produto Removido'}</span>
                       </div>
                     </td>
-                    <td className="p-4 capitalize"><span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${m.type === 'entrada' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>{m.type}</span></td>
+                    <td className="p-4"><span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${m.type === 'entrada' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>{m.type === 'entrada' ? 'Entrada' : 'Saída'}</span></td>
                     <td className="p-4">{m.quantity}</td>
                     <td className="p-4">R$ {(m.sale_price || 0).toFixed(2)}</td>
                     <td className="p-4">
@@ -198,8 +201,8 @@ export default function Movements() {
                 <label className="block text-sm font-medium mb-2">Forma de Pagamento</label>
                 <div className="flex flex-wrap gap-4">
                   {['credito', 'debito', 'pix', 'boleto'].map(m => (
-                    <label key={m} className="flex items-center gap-2 text-sm capitalize cursor-pointer">
-                      <input type="radio" name="pay" checked={formData.payment_method === m} onChange={() => setFormData({...formData, payment_method: m as any})} /> {m}
+                    <label key={m} className="flex items-center gap-2 text-sm cursor-pointer">
+                      <input type="radio" name="pay" checked={formData.payment_method === m} onChange={() => setFormData({...formData, payment_method: m as any})} /> {ROTULO_PAGAMENTO[m] ?? m}
                     </label>
                   ))}
                 </div>

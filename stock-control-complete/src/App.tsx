@@ -11,6 +11,7 @@ import Landing from '@/pages/Landing'
 import ResetPassword from '@/pages/ResetPassword'
 import Home from '@/pages/Home'
 import ComoUsar from '@/pages/ComoUsar'
+import ComoFunciona from '@/pages/ComoFunciona'
 import Products from '@/pages/Products'
 import Movements from '@/pages/Movements'
 import Reports from '@/pages/Reports'
@@ -24,7 +25,7 @@ import ContactsPanel from '@/components/ContactsPanel'
 // Rotas públicas — acessíveis sem autenticação e sem checagem de licença.
 // "/loja" cobre tanto a rota sem id quanto "/loja/:sellerId" (vitrine de
 // cada vendedor), por isso usamos startsWith em vez de igualdade exata.
-const PUBLIC_ROUTES = ['/', '/login', '/reset-password']
+const PUBLIC_ROUTES = ['/', '/login', '/reset-password', '/como-funciona']
 const isPublicPath = (path: string) => PUBLIC_ROUTES.includes(path) || path.startsWith('/loja')
 
 type LicenseState = 'idle' | 'checking' | 'activating' | 'active' | 'inactive' | 'error'
@@ -200,6 +201,7 @@ function Router() {
       {/* Rotas públicas */}
       <Route path="/" component={Landing} />
       <Route path="/login" component={Login} />
+      <Route path="/como-funciona" component={ComoFunciona} />
       <Route path="/reset-password" component={ResetPassword} />
       <Route path="/loja/:sellerId" component={StoreCatalog} />
       <Route path="/loja" component={StoreCatalog} />
