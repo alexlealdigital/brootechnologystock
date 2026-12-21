@@ -1,23 +1,53 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'wouter'
-import { ArrowRight, Clock } from 'lucide-react'
+import { ArrowRight, Clock, Share2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { VIDEOS, videoDoEndereco, type VideoComoFunciona } from '@/lib/videos'
+import { linkDoVideo, textoParaCompartilhar } from '@/lib/videos-base'
 
 /**
  * "Como funciona": o vídeo em abas (mesmo desenho da BrooStore). Tocar numa aba troca o
- * vídeo no mesmo lugar e já toca; o tema vai para o endereço (#visao-geral), então dá para
+ * vídeo no mesmo lugar e já toca; o tema vai para o endereço (?v=visao-geral), então dá para
  * mandar o link direto. O vídeo só carrega quando a pessoa toca no play.
+ * "Compartilhar este vídeo": no celular abre o menu de compartilhar; no computador copia o
+ * link e abre o WhatsApp. No WhatsApp, o link chega com a prévia do vídeo (Edge Function).
  */
+
+async function compartilharVideo(v: VideoComoFunciona): Promise<string> {
+  const url = linkDoVideo(window.location.origin, v.slug)
+  const texto = textoParaCompartilhar(v, url)
+  const toque = window.matchMedia?.('(pointer: coarse)').matches
+  if (toque && typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ title: v.titulo, text: texto.replace(` ${url}`, ''), url })
+      return ''
+    } catch (e) {
+      if ((e as Error)?.name === 'AbortError') return ''
+    }
+  }
+  // abre o WhatsApp antes de esperar a cópia: o navegador só deixa abrir aba no toque
+  window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, '_blank', 'noopener,noreferrer')
+  let copiou = false
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(url)
+      copiou = true
+    }
+  } catch {
+    /* sem permissão de copiar: o WhatsApp já abriu */
+  }
+  return copiou ? 'Link copiado. Abrimos o WhatsApp para você mandar.' : 'Abrimos o WhatsApp para você mandar o link.'
+}
 export default function ComoFunciona() {
   const [, navigate] = useLocation()
-  const [atual, setAtual] = useState<VideoComoFunciona>(() => videoDoEndereco(window.location.hash))
+  const [atual, setAtual] = useState<VideoComoFunciona>(() => videoDoEndereco(window.location.search, window.location.hash))
+  const [aviso, setAviso] = useState('')
   const tocarAoTrocar = useRef(false)
   const video = useRef<HTMLVideoElement | null>(null)
 
   useEffect(() => {
     document.title = 'Como funciona · BrooStock'
-    const aoMudar = () => setAtual(videoDoEndereco(window.location.hash))
+    const aoMudar = () => setAtual(videoDoEndereco(window.location.search, window.location.hash))
     window.addEventListener('hashchange', aoMudar)
     return () => window.removeEventListener('hashchange', aoMudar)
   }, [])
@@ -31,7 +61,8 @@ export default function ComoFunciona() {
   function escolher(v: VideoComoFunciona) {
     if (v.slug === atual.slug) return
     tocarAoTrocar.current = true
-    history.replaceState(null, '', `#${v.slug}`)
+    history.replaceState(null, '', `${window.location.pathname}?v=${encodeURIComponent(v.slug)}`)
+    setAviso('')
     setAtual(v)
   }
 
@@ -109,6 +140,14 @@ export default function ComoFunciona() {
             <Button size="lg" className="mt-2 h-12 px-6 bg-primary text-primary-foreground font-semibold" onClick={() => navigate(atual.acao.href)}>
               {atual.acao.texto} <ArrowRight size={18} aria-hidden="true" />
             </Button>
+            <button
+              type="button"
+              onClick={() => { void compartilharVideo(atual).then(setAviso) }}
+              className="inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-border/70 px-5 text-sm font-semibold text-foreground transition-colors hover:border-primary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <Share2 size={18} aria-hidden="true" /> Compartilhar este vídeo
+            </button>
+            <p role="status" aria-live="polite" className="min-h-5 text-sm text-muted-foreground">{aviso}</p>
           </div>
         </article>
       </main>

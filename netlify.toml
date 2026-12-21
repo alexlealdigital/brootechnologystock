@@ -1,6 +1,8 @@
 [build]
   command = "npm install && npm run build"
   publish = "dist"
+  # prévia própria de cada vídeo do Como funciona no WhatsApp
+  edge_functions = "netlify/edge-functions"
 
 [functions]
   directory = "netlify/functions"
