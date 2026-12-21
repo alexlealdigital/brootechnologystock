@@ -31,6 +31,15 @@ export const VIDEOS: VideoComoFunciona[] = [
       'Campo a campo: nome, SKU, categoria, preço de custo e de venda, estoque atual e mínimo, foto e tags. Diz o que é cada um, o que é opcional e o que escrever. No fim, o produto aparece na lista, pronto para vender.',
     acao: { texto: 'Comece grátis · 7 dias', href: '/login?signup=1' },
   },
+  {
+    slug: 'registrar-venda',
+    rotulo: 'Registrar venda',
+    titulo: 'Registrando uma venda',
+    duracao: '49 segundos',
+    descricao:
+      'Do menu ao Salvar: escolha o produto, deixe Saída e Venda, informe a quantidade, o preço (com desconto, se deu) e a forma de pagamento. O estoque baixa na hora e o lucro, já sem a taxa, aparece no Painel.',
+    acao: { texto: 'Comece grátis · 7 dias', href: '/login?signup=1' },
+  },
 ]
 
 export function videoDoEndereco(hash: string): VideoComoFunciona {

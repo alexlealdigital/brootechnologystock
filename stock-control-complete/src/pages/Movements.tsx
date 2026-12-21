@@ -9,7 +9,7 @@ import { Footer } from '@/components/ui/Footer'
 import { AppShell } from '@/components/AppShell'
 
 
-const ROTULO_PAGAMENTO: Record<string, string> = { credito: 'Crédito', debito: 'Débito', pix: 'Pix', boleto: 'Boleto' }
+const ROTULO_PAGAMENTO: Record<string, string> = { credito: 'Crédito', debito: 'Débito', pix: 'Pix', dinheiro: 'Dinheiro', boleto: 'Boleto' }
 
 export default function Movements() {
   const { products, movements, entities, channels, addMovement, updateMovement, deleteMovement, isLoaded } = useInventoryContext()
@@ -200,7 +200,7 @@ export default function Movements() {
               <div>
                 <label className="block text-sm font-medium mb-2">Forma de Pagamento</label>
                 <div className="flex flex-wrap gap-4">
-                  {['credito', 'debito', 'pix', 'boleto'].map(m => (
+                  {['pix', 'credito', 'debito', 'dinheiro', 'boleto'].map(m => (
                     <label key={m} className="flex items-center gap-2 text-sm cursor-pointer">
                       <input type="radio" name="pay" checked={formData.payment_method === m} onChange={() => setFormData({...formData, payment_method: m as any})} /> {ROTULO_PAGAMENTO[m] ?? m}
                     </label>

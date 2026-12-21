@@ -46,7 +46,7 @@ export type Movement = {
   reason: 'compra' | 'venda' | 'devolucao'
   movement_reason?: string
   sale_channel?: 'venda_local' | 'representante' | 'distribuidor'
-  payment_method?: 'credito' | 'debito' | 'pix' | 'boleto'
+  payment_method?: 'credito' | 'debito' | 'pix' | 'dinheiro' | 'boleto'
   fee_amount?: number
   sale_price?: number
   notes?: string
