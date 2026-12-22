@@ -7,6 +7,9 @@ import { finalizarCompra, lojaAceitaPagamento } from '@/lib/conecta'
 import { useLocation, useParams } from 'wouter'
 import { toast } from 'sonner'
 
+const COLUNAS_VITRINE =
+  'id, user_id, name, sku, category, quantity, unit_price, sale_price, image_url, site_title, site_description, site_slug, site_order, is_published, is_visible_on_site'
+
 interface Product {
   id: string
   name: string
@@ -78,7 +81,9 @@ export default function StoreCatalog() {
         setIsLoading(true)
         const { data, error } = await supabase
           .from('products')
-          .select('*')
+          // Só as colunas da vitrine: o visitante sem login não pode ler custo nem outros dados
+          // internos (o banco só libera estas colunas para o público; ver supabase/007).
+          .select(COLUNAS_VITRINE)
           .eq('user_id', sellerId)
           .eq('is_published', true)
           .eq('is_visible_on_site', true)
