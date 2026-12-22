@@ -27,7 +27,7 @@ const RETORNO: Record<string, [string, string]> = {
 
 const TITULO = { fontFamily: 'Poppins, Inter, sans-serif' } as const
 
-type Tema = CSSProperties & { '--loja': string; '--loja-txt': string; '--loja-suave': string; '--loja-fundo': string }
+type Tema = CSSProperties & { '--loja': string; '--loja-txt': string; '--loja-suave': string; '--loja-fundo': string; '--loja-texto': string }
 type Info = 'pagamento' | 'entrega' | 'trocas'
 
 export default function StoreCatalog() {
@@ -69,7 +69,12 @@ export default function StoreCatalog() {
   }, [sellerId])
 
   const cor = corValida(loja?.cor)
-  const tema: Tema = { '--loja': cor, '--loja-txt': textoSobre(cor), '--loja-suave': clarear(cor, 0.88), '--loja-fundo': clarear(cor, 0.96) }
+  // Cor clara (bege, amarelo) não serve como texto sobre fundo claro: aí o texto usa o quase preto
+  const corClara = textoSobre(cor) !== '#FFFFFF'
+  const tema: Tema = {
+    '--loja': cor, '--loja-txt': textoSobre(cor), '--loja-suave': clarear(cor, 0.88), '--loja-fundo': clarear(cor, 0.96),
+    '--loja-texto': corClara ? '#141414' : cor,
+  }
   const nomeLoja = loja?.nome?.trim() || 'Loja virtual'
 
   useEffect(() => {
@@ -156,7 +161,7 @@ export default function StoreCatalog() {
             {/* Abertura editorial */}
             {!busca && (
               <section className="pt-2 pb-6">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--loja)]" style={{ filter: 'saturate(1.1) brightness(.85)' }}>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--loja-texto)]">
                   {topo.rotulo === 'Destaque' ? 'Seleção da loja' : 'Chegou agora'}
                 </p>
                 <h2 className="mt-2 text-[30px] sm:text-[44px] leading-[1.05] font-semibold tracking-tight max-w-2xl" style={TITULO}>
@@ -178,7 +183,7 @@ export default function StoreCatalog() {
                       onClick={() => (c.chave === 'whats' ? abrirWhatsapp(`Olá, ${nomeLoja}! Vim pela loja virtual.`) : setInfo(c.chave))}
                       className="h-10 pl-3 pr-4 rounded-full bg-white border border-black/[0.08] text-[13px] font-medium inline-flex items-center gap-2 hover:border-black/20 transition shadow-[0_1px_2px_rgba(0,0,0,.04)]"
                     >
-                      <span className="w-6 h-6 rounded-full flex items-center justify-center bg-[var(--loja-suave)] text-[var(--loja)]" style={{ filter: 'brightness(.85) saturate(1.2)' }}>{c.icone}</span>
+                      <span className="w-6 h-6 rounded-full flex items-center justify-center bg-[var(--loja-suave)] text-[var(--loja-texto)]">{c.icone}</span>
                       {c.texto}
                     </button>
                   </li>
@@ -313,10 +318,10 @@ function Marca({ loja, nome, tamanho }: { loja: LojaPublica | null; nome: string
   const iniciais = nome.split(/\s+/).filter(Boolean).slice(0, 2).map(s => s[0]?.toUpperCase()).join('') || 'L'
   return loja?.logo_url ? (
     <img src={loja.logo_url} alt={`Logo de ${nome}`} width={tamanho} height={tamanho}
-      className="rounded-full object-cover bg-white ring-1 ring-black/[0.08] shrink-0" style={{ width: tamanho, height: tamanho }} />
+      className="object-contain bg-white ring-1 ring-black/[0.08] shrink-0" style={{ width: tamanho, height: tamanho, borderRadius: Math.round(tamanho * 0.26) }} />
   ) : (
-    <span aria-hidden="true" className="rounded-full flex items-center justify-center font-semibold shrink-0 bg-[var(--loja)] text-[var(--loja-txt)]"
-      style={{ width: tamanho, height: tamanho, fontSize: tamanho * 0.36, ...TITULO }}>
+    <span aria-hidden="true" className="flex items-center justify-center font-semibold shrink-0 bg-[var(--loja)] text-[var(--loja-txt)]"
+      style={{ width: tamanho, height: tamanho, borderRadius: Math.round(tamanho * 0.26), fontSize: tamanho * 0.36, ...TITULO }}>
       {iniciais}
     </span>
   )
