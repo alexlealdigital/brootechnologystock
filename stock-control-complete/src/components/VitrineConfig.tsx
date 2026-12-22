@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { Check, ImagePlus, Loader2, Star, Palette, Trash2 } from 'lucide-react'
+import { Check, ImagePlus, Loader2, Star, Palette, Trash2, Sparkles } from 'lucide-react'
+import { coresDaLogo } from '@/lib/cores-logo'
 import { Button } from '@/components/ui/Button'
 import { supabase } from '@/lib/supabase'
 import {
-  CORES_SUGERIDAS, COR_PADRAO, MAX_DESTAQUES, brl, carregarMinhaLoja, corValida, enviarLogo, marcarDestaque,
+  CORES_SUGERIDAS, COR_PADRAO, MAX_DESTAQUES, TROCAS_PADRAO, brl, carregarMinhaLoja, corValida, enviarLogo, marcarDestaque,
   formatarWhatsapp, normalizarInstagram, normalizarWhatsapp, precoDe, salvarMinhaLoja, textoSobre, type LojaConfig, type ProdutoVitrine,
 } from '@/lib/vitrine'
 
 const VAZIA: LojaConfig = {
   nome: '', slogan: '', logo_url: null, cor: COR_PADRAO, whatsapp: '', instagram: '', cidade: '',
-  endereco: '', horario: '', documento: '', sobre: '',
+  endereco: '', horario: '', documento: '', sobre: '', entrega: '', trocas: '',
 }
 
 const campo = 'w-full h-11 rounded-lg border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary'
@@ -23,6 +24,15 @@ export function VitrineConfig({ onSalvo }: { onSalvo?: () => void }) {
   const [salvando, setSalvando] = useState(false)
   const [enviandoLogo, setEnviandoLogo] = useState(false)
   const arquivo = useRef<HTMLInputElement>(null)
+  const [coresLogo, setCoresLogo] = useState<string[]>([])
+
+  // Cores tiradas da logo (mesmo padrão do Vire Jogo): sugestão, o lojista decide
+  useEffect(() => {
+    if (!c.logo_url) { setCoresLogo([]); return }
+    let vivo = true
+    coresDaLogo(c.logo_url).then(cs => { if (vivo) setCoresLogo(cs) })
+    return () => { vivo = false }
+  }, [c.logo_url])
 
   useEffect(() => {
     carregarMinhaLoja().then(({ config, disponivel }) => {
@@ -44,8 +54,9 @@ export function VitrineConfig({ onSalvo }: { onSalvo?: () => void }) {
     setEnviandoLogo(true)
     try {
       const url = await enviarLogo(f)
-      setC(v => ({ ...v, logo_url: url }))
-      toast.success('Logo enviada. Toque em Salvar vitrine.')
+      const sugeridas = await coresDaLogo(url)
+      setC(v => ({ ...v, logo_url: url, cor: sugeridas[0] && v.cor === COR_PADRAO ? sugeridas[0] : v.cor }))
+      toast.success(sugeridas[0] ? 'Logo enviada. Já sugerimos a cor da sua marca. Toque em Salvar vitrine.' : 'Logo enviada. Toque em Salvar vitrine.')
     } catch (err) {
       const m = (err as Error).message
       toast.error(m === 'formato' ? 'Use uma imagem PNG, JPG ou WebP.' : m === 'tamanho' ? 'A imagem pode ter até 2 MB.' : 'Não deu para enviar a logo.')
@@ -65,7 +76,7 @@ export function VitrineConfig({ onSalvo }: { onSalvo?: () => void }) {
     const erro = await salvarMinhaLoja({
       nome: limpo(c.nome), slogan: limpo(c.slogan), logo_url: c.logo_url, cor: corValida(c.cor),
       whatsapp, instagram, cidade: limpo(c.cidade), endereco: limpo(c.endereco), horario: limpo(c.horario),
-      documento: limpo(c.documento), sobre: limpo(c.sobre),
+      documento: limpo(c.documento), sobre: limpo(c.sobre), entrega: limpo(c.entrega ?? ''), trocas: limpo(c.trocas ?? ''),
     })
     setSalvando(false)
     if (erro) { toast.error('Não deu para salvar a vitrine. Confira os campos e tente de novo.'); return }
@@ -118,6 +129,22 @@ export function VitrineConfig({ onSalvo }: { onSalvo?: () => void }) {
       {/* Cor */}
       <fieldset>
         <legend className="text-sm font-medium flex items-center gap-1.5"><Palette size={15} /> Cor da marca</legend>
+        {coresLogo.length > 0 && (
+          <div className="mt-2">
+            <p className="text-xs text-muted-foreground flex items-center gap-1"><Sparkles size={13} /> Cores da sua logo</p>
+            <div className="mt-1.5 flex flex-wrap gap-2">
+              {coresLogo.map(k => (
+                <button key={k} type="button" onClick={() => setC(v => ({ ...v, cor: k }))} aria-label={`Cor da logo ${k}`} aria-pressed={cor.toLowerCase() === k.toLowerCase()}
+                  className="h-9 pl-1 pr-3 rounded-full border border-white/15 inline-flex items-center gap-2 text-xs font-mono">
+                  <span className="w-7 h-7 rounded-full flex items-center justify-center" style={{ background: k }}>
+                    {cor.toLowerCase() === k.toLowerCase() && <Check size={14} color={textoSobre(k)} />}
+                  </span>{k}
+                </button>
+              ))}
+            </div>
+            <p className="mt-3 text-xs text-muted-foreground">Ou escolha outra:</p>
+          </div>
+        )}
         <div className="mt-2 flex flex-wrap items-center gap-2">
           {CORES_SUGERIDAS.map(k => (
             <button key={k} type="button" onClick={() => setC(v => ({ ...v, cor: k }))} aria-label={`Cor ${k}`} aria-pressed={cor.toLowerCase() === k.toLowerCase()}
@@ -150,6 +177,19 @@ export function VitrineConfig({ onSalvo }: { onSalvo?: () => void }) {
           placeholder="Conte em poucas linhas o que você vende, como entrega e por que comprar com você."
           className={`${campo} h-auto py-2`} />
         <span className="text-xs text-muted-foreground">{(c.sobre ?? '').length}/400</span>
+      </label>
+
+      <label className="text-sm space-y-1 block"><span className="font-medium">Entrega</span>
+        <textarea value={c.entrega ?? ''} onChange={mudar('entrega')} maxLength={400} rows={3}
+          placeholder="Ex: Entregamos em todo o DF em até 2 dias úteis. Frete grátis acima de R$ 200. Retirada na loja sem custo."
+          className={`${campo} h-auto py-2`} />
+        <span className="text-xs text-muted-foreground">Aparece no botão Entrega da loja. Em branco, o botão não aparece.</span>
+      </label>
+      <label className="text-sm space-y-1 block"><span className="font-medium">Trocas e devoluções</span>
+        <textarea value={c.trocas ?? ''} onChange={mudar('trocas')} maxLength={400} rows={3}
+          placeholder={TROCAS_PADRAO}
+          className={`${campo} h-auto py-2`} />
+        <span className="text-xs text-muted-foreground">Em branco, a loja mostra o texto acima, com o prazo de 7 dias do Código de Defesa do Consumidor.</span>
       </label>
 
       <Button type="submit" disabled={salvando} className="bg-primary text-primary-foreground">

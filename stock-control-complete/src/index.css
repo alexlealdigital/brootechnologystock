@@ -69,3 +69,10 @@
 /* trilhos que rolam de lado (vitrine) sem barra visível */
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* vitrine: janelas que sobem */
+@keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+@keyframes subir { from { transform: translateY(24px); opacity: .6 } to { transform: none; opacity: 1 } }
+@media (prefers-reduced-motion: reduce) {
+  [class*="animate-[subir"], [class*="animate-[fadeIn"] { animation: none !important; }
+}

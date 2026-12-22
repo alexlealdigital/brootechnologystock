@@ -33,10 +33,11 @@ describe('vitrine da loja', () => {
     expect(normalizarInstagram('https://www.instagram.com/levefit/')).toBe('levefit')
     expect(normalizarInstagram('nome com espaço')).toBeNull()
   })
-  it('destaques: só os marcados, no máximo 6', () => {
+  it('topo: destaques do lojista (até 6) ou novidades com foto e estoque', () => {
     const lista = Array.from({ length: 8 }, (_, i) => p({ id: String(i), destaque: true }))
-    expect(escolherDestaques(lista)).toHaveLength(6)
-    expect(escolherDestaques([p({}), p({ id: 'b' })])).toHaveLength(0)
+    expect(escolherDestaques(lista).itens).toHaveLength(6)
+    const sem = [p({ image_url: 'a.jpg', quantity: 2 }), p({ id: 'b' }), p({ id: 'c', image_url: 'c.jpg', quantity: 0 })]
+    expect(escolherDestaques(sem)).toEqual({ itens: [sem[0]], rotulo: 'Novidade' })
   })
 })
 

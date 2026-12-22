@@ -32,6 +32,8 @@ export type LojaPublica = {
   horario: string | null
   documento: string | null
   sobre: string | null
+  entrega?: string | null
+  trocas?: string | null
 }
 
 export type ProdutoVitrine = {
@@ -51,6 +53,10 @@ export type ProdutoVitrine = {
 }
 
 export const COR_PADRAO = '#17B0CF'
+
+/** Texto de trocas quando o lojista não escreveu o dele (direito de arrependimento, CDC art. 49). */
+export const TROCAS_PADRAO =
+  'Comprou pela internet e mudou de ideia? Você pode devolver em até 7 dias depois de receber, como garante o Código de Defesa do Consumidor. Fale com a loja para combinar a troca ou a devolução.'
 export const MAX_DESTAQUES = 6
 export const CORES_SUGERIDAS = ['#17B0CF', '#E0452B', '#111827', '#7C3AED', '#DB2777', '#059669', '#D97706', '#2563EB']
 
@@ -130,11 +136,21 @@ export function linkWhatsapp(numero: string | null, texto: string): string {
   return `${base}?text=${encodeURIComponent(texto)}`
 }
 
-/** Destaques escolhidos pelo lojista (até 6), na ordem da loja. Sem nenhum, a vitrine mostra a faixa da marca. */
-export function escolherDestaques(produtos: ProdutoVitrine[]): ProdutoVitrine[] {
+/**
+ * Topo da loja: os destaques do lojista (até 6). Sem destaques, entram até 3 produtos com foto
+ * e estoque como "Novidades", para a loja nunca abrir com um topo vazio.
+ */
+export function escolherDestaques(produtos: ProdutoVitrine[]): { itens: ProdutoVitrine[]; rotulo: 'Destaque' | 'Novidade' } {
   const marcados = produtos.filter(p => p.destaque)
-  if (marcados.length) return marcados.slice(0, MAX_DESTAQUES)
-  return []
+  if (marcados.length) return { itens: marcados.slice(0, MAX_DESTAQUES), rotulo: 'Destaque' }
+  return { itens: produtos.filter(p => p.image_url && Number(p.quantity ?? 1) > 0).slice(0, 3), rotulo: 'Novidade' }
+}
+
+/** Mistura a cor com branco (0 a 1): fundos suaves na cor da marca. */
+export function clarear(hex: string, quanto: number): string {
+  const n = parseInt(corValida(hex).slice(1), 16)
+  const m = (c: number) => Math.round(c + (255 - c) * quanto).toString(16).padStart(2, '0')
+  return `#${m((n >> 16) & 255)}${m((n >> 8) & 255)}${m(n & 255)}`.toUpperCase()
 }
 
 /**
@@ -179,8 +195,14 @@ export async function carregarMinhaLoja(): Promise<{ config: LojaConfig | null; 
 export async function salvarMinhaLoja(c: Partial<LojaConfig>): Promise<string | null> {
   const { data: u } = await supabase.auth.getUser()
   if (!u.user) return 'sessao'
-  const { error } = await supabase.from('loja_config')
-    .upsert({ ...c, user_id: u.user.id, atualizado_em: new Date().toISOString() }, { onConflict: 'user_id' })
+  const salvar = (dados: Partial<LojaConfig>) => supabase.from('loja_config')
+    .upsert({ ...dados, user_id: u.user!.id, atualizado_em: new Date().toISOString() }, { onConflict: 'user_id' })
+  let { error } = await salvar(c)
+  // Antes do SQL 011 não há colunas de entrega e trocas: salva o resto
+  if (error && /entrega|trocas/.test(error.message)) {
+    const { entrega: _e, trocas: _t, ...resto } = c
+    ;({ error } = await salvar(resto))
+  }
   return error ? error.message : null
 }
 
