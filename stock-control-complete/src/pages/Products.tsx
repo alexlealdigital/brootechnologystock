@@ -3,7 +3,7 @@ import { useInventoryContext } from '@/contexts/InventoryContext'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Card } from '@/components/ui/Card'
-import { Plus, X, Pen, Trash2, Tag, Image as ImageIcon, Barcode, Box, Upload, Loader2 } from 'lucide-react'
+import { Plus, X, Pen, Trash2, Tag, Image as ImageIcon, Barcode, Box, Upload, Loader2, ChevronUp, ChevronDown } from 'lucide-react'
 import { Footer } from '@/components/ui/Footer'
 import { AppShell } from '@/components/AppShell'
 import PublishButton from '@/components/PublishButton'
@@ -12,7 +12,7 @@ import { useNegocio } from '@/contexts/NegocioContext'
 import { useAbandono } from '@/lib/eventos'
 
 export default function Products() {
-  const { products, categories, addProduct, updateProduct, deleteProduct, uploadImage, addCategory, deleteCategory, isLoaded, refetch } = useInventoryContext()
+  const { products, categories, addProduct, updateProduct, deleteProduct, uploadImage, addCategory, deleteCategory, moveCategory, isLoaded, refetch } = useInventoryContext()
 
   const [showModal, setShowModal] = useState(false)
   const { disponivel: negocioOk, mei } = useNegocio()
@@ -96,8 +96,8 @@ export default function Products() {
       title="Produtos"
       actions={(
         <>
-          <Button onClick={() => setShowCatModal(true)} variant="outline" size="sm" className="border-primary text-primary hover:bg-primary/10">
-            <Plus size={16} className="sm:mr-1" /> <span className="hidden sm:inline">Categoria</span>
+          <Button onClick={() => setShowCatModal(true)} variant="outline" size="sm" aria-label="Categorias" className="border-primary text-primary hover:bg-primary/10">
+            <Tag size={16} className="sm:mr-1" /> <span className="hidden sm:inline">Categorias</span>
           </Button>
           <Button onClick={() => handleOpenModal()} size="sm" className="bg-primary text-white">
             <Plus size={16} className="sm:mr-1" /> <span className="hidden sm:inline">Novo Produto</span>
@@ -152,13 +152,18 @@ export default function Products() {
             <h3 className="text-xl font-bold mb-4">Gerenciar Categorias</h3>
             <div className="flex gap-2 mb-4">
               <Input value={newCatName} onChange={e => setNewCatName(e.target.value)} placeholder="Nome da categoria..." />
-              <Button onClick={handleAddCategory}>Add</Button>
+              <Button onClick={handleAddCategory}>Adicionar</Button>
             </div>
-            <div className="max-h-60 overflow-y-auto space-y-2">
-              {categories.map(cat => (
-                <div key={cat.id} className="flex justify-between items-center p-2 bg-secondary/30 rounded">
-                  <span>{cat.name}</span>
-                  <button onClick={() => deleteCategory(cat.id)} className="text-destructive hover:bg-destructive/10 p-1 rounded"><Trash2 size={14} /></button>
+            <p className="text-xs text-muted-foreground mb-2">A ordem desta lista é a ordem das abas na sua loja virtual. Use as setas para mudar.</p>
+            <div className="max-h-72 overflow-y-auto space-y-2">
+              {categories.map((cat, i) => (
+                <div key={cat.id} className="flex items-center gap-1 p-1.5 pl-3 bg-secondary/30 rounded">
+                  <span className="flex-1 min-w-0 truncate">{cat.name}</span>
+                  <button onClick={() => moveCategory(cat.id, -1).catch(() => toast.error('Não deu para mudar a ordem.'))} disabled={i === 0}
+                    aria-label={`Subir ${cat.name}`} className="w-9 h-9 rounded flex items-center justify-center hover:bg-secondary disabled:opacity-30"><ChevronUp size={16} /></button>
+                  <button onClick={() => moveCategory(cat.id, 1).catch(() => toast.error('Não deu para mudar a ordem.'))} disabled={i === categories.length - 1}
+                    aria-label={`Descer ${cat.name}`} className="w-9 h-9 rounded flex items-center justify-center hover:bg-secondary disabled:opacity-30"><ChevronDown size={16} /></button>
+                  <button onClick={() => deleteCategory(cat.id)} aria-label={`Apagar ${cat.name}`} className="w-9 h-9 rounded flex items-center justify-center text-destructive hover:bg-destructive/10"><Trash2 size={14} /></button>
                 </div>
               ))}
             </div>

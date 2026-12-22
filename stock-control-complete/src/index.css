@@ -65,3 +65,7 @@
     @apply mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl;
   }
 }
+
+/* trilhos que rolam de lado (vitrine) sem barra visível */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

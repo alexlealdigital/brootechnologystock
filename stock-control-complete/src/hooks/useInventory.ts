@@ -23,7 +23,9 @@ export function useInventory() {
         supabase.from('payment_settings').select('*').eq('user_id', userId),
         supabase.from('entities').select('*').eq('user_id', userId).order('name'),
         supabase.from('channels').select('*').eq('user_id', userId).order('name'),
-        supabase.from('categories').select('*').eq('user_id', userId).order('name')
+        // Ordem definida pelo lojista (SQL 010); sem a coluna, cai na ordem alfabética
+        supabase.from('categories').select('*').eq('user_id', userId).order('ordem').order('name')
+          .then(r => (r.error ? supabase.from('categories').select('*').eq('user_id', userId).order('name') : r))
       ])
       
       setProducts(p.data || [])
@@ -111,6 +113,20 @@ export function useInventory() {
     const { error: err } = await supabase.from('categories').insert([{ name, user_id: currentUserId }])
     if (err) throw err
     await fetchData(currentUserId)
+  }
+
+  /** Sobe ou desce uma categoria: é a ordem das abas na loja virtual. */
+  const moveCategory = async (id: string, dir: -1 | 1) => {
+    if (!currentUserId) return
+    const lista = [...categories]
+    const i = lista.findIndex(c => c.id === id)
+    const j = i + dir
+    if (i < 0 || j < 0 || j >= lista.length) return
+    ;[lista[i], lista[j]] = [lista[j], lista[i]]
+    setCategories(lista)
+    const res = await Promise.all(lista.map((c, k) => supabase.from('categories').update({ ordem: k + 1 }).eq('id', c.id)))
+    const err = res.find(r => r.error)?.error
+    if (err) { await fetchData(currentUserId); throw err }
   }
 
   const deleteCategory = async (id: string) => {
@@ -229,7 +245,7 @@ export function useInventory() {
   }, [currentUserId, fetchData])
 
   return {
-    products, movements, paymentSettings, entities, channels, categories, isLoaded, isLoading, error,
+    products, movements, paymentSettings, entities, channels, categories, isLoaded, isLoading, error, moveCategory,
     addProduct, updateProduct, deleteProduct, addMovement, updateMovement, deleteMovement,
     updatePaymentSettings, uploadImage, getStats, addCategory, deleteCategory, addEntity, deleteEntity, addChannel, deleteChannel,
     refetch,

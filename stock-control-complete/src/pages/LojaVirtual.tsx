@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { CheckCircle2, ExternalLink, Copy, Store, Wallet, Package, Loader2, Unplug } from 'lucide-react'
+import { CheckCircle2, ExternalLink, Copy, Store, Wallet, Package, Loader2, Unplug, Paintbrush } from 'lucide-react'
 import { AppShell } from '@/components/AppShell'
 import { Button } from '@/components/ui/Button'
 import { supabase } from '@/lib/supabase'
+import { VitrineConfig, DestaquesConfig } from '@/components/VitrineConfig'
 import { conectarMercadoPago, desconectarMercadoPago, statusConexao, type StatusConexao } from '@/lib/conecta'
 
 type Pedido = { id: string; status: string; total: number; comprador_nome: string | null; criado_em: string; forma_pagamento: string | null }
@@ -103,13 +104,26 @@ export default function LojaVirtual() {
           </div>
         </section>
 
-        {/* Passo 2: produtos */}
+        {/* Passo 2: vitrine */}
+        <section className="rounded-xl border border-border/60 bg-card/40 p-5">
+          <div className="flex items-start gap-3">
+            <Paintbrush className="text-primary shrink-0 mt-0.5" size={22} />
+            <div className="flex-1 min-w-0">
+              <h2 className="font-semibold">2. Monte a sua vitrine</h2>
+              <p className="mt-1 mb-4 text-sm text-muted-foreground">Logo, cor e os dados da sua empresa. É o que o cliente vê no topo e no fim da loja.</p>
+              <VitrineConfig />
+            </div>
+          </div>
+        </section>
+
+        {/* Passo 3: produtos e destaques */}
         <section className="rounded-xl border border-border/60 bg-card/40 p-5">
           <div className="flex items-start gap-3">
             <Package className="text-primary shrink-0 mt-0.5" size={22} />
-            <div>
-              <h2 className="font-semibold">2. Publique os produtos</h2>
-              <p className="mt-1 text-sm text-muted-foreground">Em Produtos, toque em Publicar no que você quer vender na loja. Preço e estoque vêm do BrooStock: produto sem estoque não é vendido.</p>
+            <div className="flex-1 min-w-0">
+              <h2 className="font-semibold">3. Publique e destaque os produtos</h2>
+              <p className="mt-1 mb-4 text-sm text-muted-foreground">Em Produtos, toque em Publicar no que você quer vender. Aqui, escolha até 6 para ficarem em destaque. Preço e estoque vêm do BrooStock: produto sem estoque aparece como esgotado.</p>
+              <DestaquesConfig />
             </div>
           </div>
         </section>
@@ -119,11 +133,11 @@ export default function LojaVirtual() {
           <div className="flex items-start gap-3">
             <Store className="text-primary shrink-0 mt-0.5" size={22} />
             <div className="flex-1 min-w-0">
-              <h2 className="font-semibold">3. Divulgue o link da sua loja</h2>
+              <h2 className="font-semibold">4. Divulgue o link da sua loja</h2>
               <p className="mt-1 text-sm text-muted-foreground">Coloque na bio do Instagram e mande no WhatsApp.</p>
               {link && (
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <code className="text-xs bg-secondary/40 border border-border rounded-md px-2.5 py-2 break-all flex-1 min-w-0">{link}</code>
+                  <code className="text-xs bg-secondary/40 border border-border rounded-md px-2.5 py-2 break-all basis-full">{link}</code>
                   <Button variant="outline" size="sm" onClick={() => { navigator.clipboard?.writeText(link); toast.success('Link copiado.') }}><Copy size={14} /> Copiar</Button>
                   <a href={link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-primary px-2"><ExternalLink size={14} /> Abrir</a>
                 </div>

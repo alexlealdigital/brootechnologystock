@@ -1,0 +1,187 @@
+import { supabase } from '@/lib/supabase'
+
+/**
+ * Vitrine da loja virtual: dados da empresa, logo, cor e produtos em destaque (SQL 009).
+ * As funções puras (preço, selo, contraste) ficam aqui para serem testadas.
+ */
+
+export type LojaPublica = {
+  nome: string | null
+  slogan: string | null
+  logo_url: string | null
+  cor: string
+  whatsapp: string | null
+  instagram: string | null
+  cidade: string | null
+  endereco: string | null
+  horario: string | null
+  documento: string | null
+  sobre: string | null
+}
+
+export type ProdutoVitrine = {
+  id: string
+  name: string
+  sku: string
+  category?: string | null
+  quantity?: number | null
+  unit_price: number
+  sale_price?: number | null
+  image_url?: string | null
+  site_title?: string | null
+  site_description?: string | null
+  site_order?: number | null
+  destaque?: boolean | null
+  created_at?: string | null
+}
+
+export const COR_PADRAO = '#17B0CF'
+export const MAX_DESTAQUES = 6
+export const CORES_SUGERIDAS = ['#17B0CF', '#E0452B', '#111827', '#7C3AED', '#DB2777', '#059669', '#D97706', '#2563EB']
+
+/** Colunas que o público pode ler (o banco só libera estas; ver SQL 007 e 009). */
+export const COLUNAS_VITRINE =
+  'id, user_id, name, sku, category, quantity, unit_price, sale_price, image_url, site_title, site_description, site_slug, site_order, is_published, is_visible_on_site, destaque'
+
+export const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+
+export const nomeDoProduto = (p: ProdutoVitrine) => p.site_title || p.name
+
+/** Preço cobrado na loja (o mesmo que o servidor cobra no checkout). */
+export const precoDe = (p: ProdutoVitrine) => Number(p.sale_price || p.unit_price)
+
+/** Preço "de" riscado: só quando o preço normal é MAIOR que o da loja (promoção de verdade). */
+export function precoAntigo(p: ProdutoVitrine): number | null {
+  const normal = Number(p.unit_price)
+  const loja = precoDe(p)
+  return normal > loja + 0.009 ? normal : null
+}
+
+export function descontoPct(p: ProdutoVitrine): number | null {
+  const de = precoAntigo(p)
+  if (!de) return null
+  const pct = Math.round((1 - precoDe(p) / de) * 100)
+  return pct >= 1 ? pct : null
+}
+
+/** Selo do cartão, sempre com base em dado real (nada de "mais vendido" inventado). */
+export function seloDe(p: ProdutoVitrine): { texto: string; tom: 'oferta' | 'acabando' | 'esgotado' } | null {
+  const q = Number(p.quantity ?? 1)
+  if (q <= 0) return { texto: 'Esgotado', tom: 'esgotado' }
+  const pct = descontoPct(p)
+  if (pct) return { texto: `-${pct}%`, tom: 'oferta' }
+  if (q <= 3) return { texto: q === 1 ? 'Última unidade' : `Últimas ${q}`, tom: 'acabando' }
+  return null
+}
+
+/** Cor de texto legível sobre a cor da marca (preto ou branco). */
+export function textoSobre(hex: string): '#FFFFFF' | '#111827' {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '')
+  if (!m) return '#FFFFFF'
+  const n = parseInt(m[1], 16)
+  const canal = (c: number) => { const s = c / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4 }
+  const lum = 0.2126 * canal((n >> 16) & 255) + 0.7152 * canal((n >> 8) & 255) + 0.0722 * canal(n & 255)
+  return lum > 0.45 ? '#111827' : '#FFFFFF'
+}
+
+export const corValida = (c: string | null | undefined) => (c && /^#[0-9A-Fa-f]{6}$/.test(c) ? c : COR_PADRAO)
+
+/** Só dígitos; aceita "(61) 99999-8888" e põe o 55 do Brasil quando faltar. */
+export function normalizarWhatsapp(v: string): string | null {
+  const d = (v || '').replace(/\D/g, '')
+  if (!d) return null
+  const comPais = d.length <= 11 ? `55${d}` : d
+  return /^[0-9]{12,13}$/.test(comPais) ? comPais : null
+}
+
+/** "5561999998888" → "(61) 99999-8888", para mostrar no formulário. */
+export function formatarWhatsapp(v: string | null): string {
+  const d = (v || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '')
+  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`
+  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`
+  return v || ''
+}
+
+/** Mostra "CNPJ 00.000.000/0001-00" quando o lojista digitou só o número. */
+export const rotuloDocumento = (v: string) => (/[a-z]/i.test(v) ? v : `${v.replace(/\D/g, '').length === 11 ? 'CPF' : 'CNPJ'} ${v}`)
+
+export function normalizarInstagram(v: string): string | null {
+  const s = (v || '').trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/^@/, '').replace(/\/.*$/, '')
+  return /^[A-Za-z0-9._]{1,30}$/.test(s) ? s : null
+}
+
+export function linkWhatsapp(numero: string | null, texto: string): string {
+  const base = numero ? `https://wa.me/${numero}` : 'https://wa.me/'
+  return `${base}?text=${encodeURIComponent(texto)}`
+}
+
+/** Destaques escolhidos pelo lojista (até 6), na ordem da loja. Sem nenhum, a vitrine mostra a faixa da marca. */
+export function escolherDestaques(produtos: ProdutoVitrine[]): ProdutoVitrine[] {
+  const marcados = produtos.filter(p => p.destaque)
+  if (marcados.length) return marcados.slice(0, MAX_DESTAQUES)
+  return []
+}
+
+/**
+ * Abas da loja: a lista de Categorias do lojista, na ordem dele, só com as que têm produto publicado.
+ * Categoria escrita no produto que não está na lista (cadastro antigo) entra no fim.
+ */
+export function abasDaLoja(lista: string[] | null, produtos: ProdutoVitrine[]): string[] {
+  const chave = (s: string) => s.trim().toLocaleLowerCase('pt-BR')
+  const usadas = new Map<string, string>()
+  for (const p of produtos) { const c = p.category?.trim(); if (c && !usadas.has(chave(c))) usadas.set(chave(c), c) }
+  const abas: string[] = []
+  for (const nome of lista ?? []) {
+    const k = chave(nome)
+    if (usadas.has(k)) { abas.push(usadas.get(k)!); usadas.delete(k) }
+  }
+  return [...abas, ...usadas.values()]
+}
+
+// ---------- banco ----------
+
+export async function carregarCategoriasDaLoja(seller: string): Promise<string[] | null> {
+  const { data, error } = await supabase.rpc('loja_categorias', { p_seller: seller })
+  return error || !Array.isArray(data) ? null : (data as string[])
+}
+
+export async function carregarLojaPublica(seller: string): Promise<LojaPublica | null> {
+  const { data, error } = await supabase.rpc('loja_publica', { p_seller: seller })
+  if (error || !data) return null
+  return data as LojaPublica
+}
+
+export type LojaConfig = Omit<LojaPublica, 'cor'> & { cor: string }
+
+export async function carregarMinhaLoja(): Promise<{ config: LojaConfig | null; disponivel: boolean }> {
+  const { data: u } = await supabase.auth.getUser()
+  if (!u.user) return { config: null, disponivel: false }
+  const { data, error } = await supabase.from('loja_config').select('*').eq('user_id', u.user.id).maybeSingle()
+  if (error) return { config: null, disponivel: false } // SQL 009 ainda não rodou
+  return { config: (data as LojaConfig) ?? null, disponivel: true }
+}
+
+export async function salvarMinhaLoja(c: Partial<LojaConfig>): Promise<string | null> {
+  const { data: u } = await supabase.auth.getUser()
+  if (!u.user) return 'sessao'
+  const { error } = await supabase.from('loja_config')
+    .upsert({ ...c, user_id: u.user.id, atualizado_em: new Date().toISOString() }, { onConflict: 'user_id' })
+  return error ? error.message : null
+}
+
+export async function enviarLogo(file: File): Promise<string> {
+  const { data: u } = await supabase.auth.getUser()
+  if (!u.user) throw new Error('sessao')
+  if (!/^image\/(png|jpe?g|webp)$/.test(file.type)) throw new Error('formato')
+  if (file.size > 2 * 1024 * 1024) throw new Error('tamanho')
+  const ext = file.type.split('/')[1].replace('jpeg', 'jpg')
+  const caminho = `${u.user.id}/logo-${Date.now()}.${ext}`
+  const { error } = await supabase.storage.from('product-images').upload(caminho, file, { cacheControl: '31536000', contentType: file.type })
+  if (error) throw error
+  return supabase.storage.from('product-images').getPublicUrl(caminho).data.publicUrl
+}
+
+export async function marcarDestaque(id: string, destaque: boolean): Promise<boolean> {
+  const { error } = await supabase.from('products').update({ destaque }).eq('id', id)
+  return !error
+}

@@ -25,6 +25,7 @@ interface InventoryContextType {
   deleteChannel: (id: string) => Promise<void>
   addCategory: (name: string) => Promise<void>
   deleteCategory: (id: string) => Promise<void>
+  moveCategory: (id: string, dir: -1 | 1) => Promise<void>
   uploadImage: (file: File) => Promise<string>
   getStats: () => Promise<any>
   refetch: () => Promise<void>
