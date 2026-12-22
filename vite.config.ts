@@ -9,6 +9,12 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      workbox: {
+        // O app instalado responde as navegações com o index.html guardado. As funções do
+        // Netlify (ex.: a volta do Mercado Pago em /.netlify/functions/conecta-mp-retorno)
+        // precisam ir sempre ao servidor, senão aparece "Página não encontrada".
+        navigateFallbackDenylist: [/^\/\.netlify\//, /^\/api\//],
+      },
       includeAssets: ['favicon.ico', 'pwa-192x192.png', 'pwa-512x512.png'],
       manifest: {
         name: 'Broo Stock',

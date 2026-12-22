@@ -4,6 +4,12 @@
   # prévia própria de cada vídeo do Como funciona no WhatsApp
   edge_functions = "netlify/edge-functions"
 
+# SUPABASE_URL é endereço público (o app já usa o mesmo em VITE_SUPABASE_URL, que vai no
+# JavaScript do site). Sem esta linha, o "secrets scanning" do Netlify trava o deploy.
+# Os segredos de verdade (service role, Mercado Pago, CONECTA_SEGREDO) continuam sendo checados.
+[build.environment]
+  SECRETS_SCAN_OMIT_KEYS = "SUPABASE_URL"
+
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
