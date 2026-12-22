@@ -165,9 +165,10 @@ export default function Home() {
   const actions = (
     <>
       <InstallPWA />
-      <Button onClick={() => setShowManageModal('channels')} variant="outline" size="sm" className="border-primary text-primary hidden sm:inline-flex"><Store size={16} className="mr-2" /> Canais</Button>
-      <Button onClick={() => setShowManageModal('entities')} variant="outline" size="sm" className="border-primary text-primary hidden sm:inline-flex"><Users size={16} className="mr-2" /> Entidades</Button>
-      <Button onClick={() => setShowSettings(true)} variant="ghost" size="sm"><Settings size={18} className="sm:mr-2" /> <span className="hidden sm:inline">Taxas</span></Button>
+      {/* No celular viram ícones (antes sumiam e não havia como criar canais e entidades pelo celular) */}
+      <Button onClick={() => setShowManageModal('channels')} variant="outline" size="sm" aria-label="Canais" title="Canais" className="border-primary text-primary"><Store size={16} className="sm:mr-2" /> <span className="hidden sm:inline">Canais</span></Button>
+      <Button onClick={() => setShowManageModal('entities')} variant="outline" size="sm" aria-label="Entidades" title="Entidades" className="border-primary text-primary"><Users size={16} className="sm:mr-2" /> <span className="hidden sm:inline">Entidades</span></Button>
+      <Button onClick={() => setShowSettings(true)} variant="ghost" size="sm" aria-label="Taxas" title="Taxas"><Settings size={18} className="sm:mr-2" /> <span className="hidden sm:inline">Taxas</span></Button>
     </>
   )
 

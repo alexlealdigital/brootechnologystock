@@ -10,6 +10,8 @@ export interface VideoBase {
   titulo: string
   duracao: string
   descricao: string
+  /** Vídeo da loja virtual (plano Pro): só aparece na página quando a loja está no menu. */
+  loja?: boolean
 }
 
 export const VIDEOS_BASE: VideoBase[] = [
@@ -44,6 +46,57 @@ export const VIDEOS_BASE: VideoBase[] = [
     duracao: '56 segundos',
     descricao:
       'Descrição, valor, data e tipo do gasto. Marque "Repete todo mês" nas contas fixas, como aluguel e internet, e o BrooStock lança sozinho. O lucro do Painel já sai com a despesa descontada, e a conta que acabou você encerra com um toque.',
+  },
+  {
+    slug: 'taxas',
+    rotulo: 'Taxas',
+    titulo: 'Configurando as taxas de pagamento',
+    duracao: '49 segundos',
+    descricao:
+      'No Painel, toque em Taxas e informe a porcentagem de cada forma de pagamento: crédito, débito, Pix e boleto. A partir daí, cada venda já sai com a taxa descontada e o Painel mostra o lucro real.',
+  },
+  {
+    slug: 'canais',
+    rotulo: 'Canais',
+    titulo: 'Saiba por onde cada venda chega',
+    duracao: '39 segundos',
+    descricao:
+      'Cadastre seus canais de venda, como loja física, Instagram e WhatsApp. Na hora de registrar a venda, escolha o canal: assim você descobre onde vende mais.',
+  },
+  {
+    slug: 'entidades',
+    rotulo: 'Clientes e fornecedores',
+    titulo: 'Clientes e fornecedores no seu controle',
+    duracao: '47 segundos',
+    descricao:
+      'Cadastre clientes, fornecedores e representantes com o tipo de cada um. Na movimentação, escolha a entidade: cada registro mostra com quem foi a venda ou a compra.',
+  },
+  {
+    slug: 'ligar-loja',
+    rotulo: 'Ligar a loja',
+    titulo: 'Ligando a sua loja virtual',
+    duracao: '46 segundos',
+    loja: true,
+    descricao:
+      'No plano Pro, toque em Loja virtual e conecte a sua conta do Mercado Pago. O dinheiro das vendas cai direto na sua conta e o estoque baixa sozinho. Depois é só copiar o link e divulgar.',
+  },
+  {
+    slug: 'montar-vitrine',
+    rotulo: 'Montar a vitrine',
+    titulo: 'Montando a vitrine da sua loja',
+    duracao: '66 segundos',
+    loja: true,
+    descricao:
+      'Logo, cor da marca (sugerida a partir da logo), nome, frase, WhatsApp, Instagram, entrega e trocas. Depois escolha até 6 produtos em destaque para o topo da loja.',
+  },
+  {
+    slug: 'publicar-produto',
+    rotulo: 'Publicar produto',
+    titulo: 'Publicando um produto na loja',
+    duracao: '65 segundos',
+    loja: true,
+    descricao:
+      'Em Produtos, toque em Publicar: nome, descrição, preço na loja (menor que o normal vira promoção), até 3 fotos extras, opções como tamanho e cor, e a ficha técnica. Na loja, o cliente escolhe o tamanho e compra.',
   },
 ]
 
