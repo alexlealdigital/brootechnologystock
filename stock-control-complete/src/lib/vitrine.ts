@@ -1,4 +1,19 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
+
+/**
+ * Cliente SEM login, só para a vitrine pública. Assim a loja mostra a mesma coisa para todo mundo,
+ * inclusive para o próprio lojista logado no BrooStock (a sessão dele não interfere na leitura).
+ */
+let publico: SupabaseClient | null = null
+export function supabasePublico() {
+  if (!publico) {
+    publico = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'broo-vitrine-publica' },
+    })
+  }
+  return publico
+}
 
 /**
  * Vitrine da loja virtual: dados da empresa, logo, cor e produtos em destaque (SQL 009).
@@ -141,12 +156,12 @@ export function abasDaLoja(lista: string[] | null, produtos: ProdutoVitrine[]): 
 // ---------- banco ----------
 
 export async function carregarCategoriasDaLoja(seller: string): Promise<string[] | null> {
-  const { data, error } = await supabase.rpc('loja_categorias', { p_seller: seller })
+  const { data, error } = await supabasePublico().rpc('loja_categorias', { p_seller: seller })
   return error || !Array.isArray(data) ? null : (data as string[])
 }
 
 export async function carregarLojaPublica(seller: string): Promise<LojaPublica | null> {
-  const { data, error } = await supabase.rpc('loja_publica', { p_seller: seller })
+  const { data, error } = await supabasePublico().rpc('loja_publica', { p_seller: seller })
   if (error || !data) return null
   return data as LojaPublica
 }

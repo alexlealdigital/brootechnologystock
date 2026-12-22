@@ -9,7 +9,7 @@ import { supabase } from '@/lib/supabase'
 import { finalizarCompra, lojaAceitaPagamento } from '@/lib/conecta'
 import {
   COLUNAS_VITRINE, abasDaLoja, brl, carregarCategoriasDaLoja, carregarLojaPublica, corValida, descontoPct, escolherDestaques, linkWhatsapp,
-  nomeDoProduto, precoAntigo, precoDe, rotuloDocumento, seloDe, textoSobre, type LojaPublica, type ProdutoVitrine,
+  nomeDoProduto, precoAntigo, precoDe, rotuloDocumento, seloDe, supabasePublico, textoSobre, type LojaPublica, type ProdutoVitrine,
 } from '@/lib/vitrine'
 
 /**
@@ -47,7 +47,7 @@ export default function StoreCatalog() {
     let vivo = true
     ;(async () => {
       const [cfg, aceita, cats] = await Promise.all([carregarLojaPublica(sellerId), lojaAceitaPagamento(sellerId), carregarCategoriasDaLoja(sellerId)])
-      const consulta = (colunas: string) => supabase.from('products').select(colunas)
+      const consulta = (colunas: string) => supabasePublico().from('products').select(colunas)
         .eq('user_id', sellerId).eq('is_published', true).eq('is_visible_on_site', true)
         .order('site_order', { ascending: true })
       let { data, error } = await consulta(COLUNAS_VITRINE)
