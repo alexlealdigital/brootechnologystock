@@ -38,7 +38,7 @@ export async function lojaAceitaPagamento(seller: string): Promise<boolean> {
   return !error && data === true
 }
 
-export type ItemCarrinho = { id: string; qtd: number }
+export type ItemCarrinho = { id: string; qtd: number; opcoes?: Record<string, string> }
 
 export async function finalizarCompra(seller: string, itens: ItemCarrinho[], nome: string, email: string):
   Promise<{ url?: string; erro?: string; produto?: string; disponivel?: number }> {

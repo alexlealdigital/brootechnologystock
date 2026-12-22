@@ -1,252 +1,268 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { Button } from '@/components/ui/Button'
-import { Upload, Loader2 } from 'lucide-react'
+import { Upload, Loader2, X, ImagePlus, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { fichaDoTexto, fichaParaTexto, valoresDoTexto, type Opcao } from '@/lib/vitrine'
 
 interface PublishButtonProps {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   product: any
   onSuccess?: () => void
 }
 
+type GrupoEditavel = { nome: string; texto: string }
+
+const MAX_FOTOS_EXTRAS = 3
+const SUGESTOES: GrupoEditavel[] = [
+  { nome: 'Tamanho', texto: 'P, M, G, GG' },
+  { nome: 'Cor', texto: '' },
+]
+
+const campo = 'w-full h-11 px-3 border border-gray-300 rounded-xl bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-cyan-500'
+
+/** Publicar o produto na loja virtual e editar como ele aparece: texto, preço, fotos extras e opções. */
 export default function PublishButton({ product, onSuccess }: PublishButtonProps) {
   const [isOpen, setIsOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
-  const [formData, setFormData] = useState({
+  const [enviandoFoto, setEnviandoFoto] = useState(false)
+  const arquivo = useRef<HTMLInputElement>(null)
+  const inicial = () => ({
     site_title: product.site_title || product.name,
     site_description: product.site_description || '',
     sale_price: product.sale_price || product.unit_price,
     site_order: product.site_order || 0,
+    fotos: (Array.isArray(product.site_fotos) ? product.site_fotos : []) as string[],
+    ficha: fichaParaTexto(Array.isArray(product.ficha) ? product.ficha : []),
+    grupos: (Array.isArray(product.opcoes) ? (product.opcoes as Opcao[]) : []).map(g => ({ nome: g.nome, texto: g.valores.join(', ') })) as GrupoEditavel[],
   })
+  const [formData, setFormData] = useState(inicial)
 
-  const generateSlug = (text: string) => {
-    return text
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^\w\s-]/g, '')
-      .replace(/\s+/g, '-')
-      .replace(/-+/g, '-')
-      .trim()
-  }
+  const abrir = () => { setFormData(inicial()); setIsOpen(true) }
 
-  const handlePublish = async () => {
+  const generateSlug = (text: string) =>
+    text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w\s-]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-').trim()
+
+  async function enviarFoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0]
+    e.target.value = ''
+    if (!f) return
+    if (!/^image\/(png|jpe?g|webp)$/.test(f.type)) { toast.error('Use uma foto PNG, JPG ou WebP.'); return }
+    if (f.size > 4 * 1024 * 1024) { toast.error('A foto pode ter até 4 MB.'); return }
+    setEnviandoFoto(true)
     try {
-      setIsLoading(true)
-
-      const slug = generateSlug(formData.site_title)
-
-      const { error } = await supabase
-        .from('products')
-        .update({
-          is_published: true,
-          published_at: new Date().toISOString(),
-          site_title: formData.site_title,
-          site_description: formData.site_description,
-          site_slug: slug,
-          sale_price: formData.sale_price,
-          site_order: formData.site_order,
-          is_visible_on_site: true,
-        })
-        .eq('id', product.id)
-
+      const ext = f.type.split('/')[1].replace('jpeg', 'jpg')
+      const caminho = `${product.user_id}/loja-${product.id}-${Date.now()}.${ext}`
+      const { error } = await supabase.storage.from('product-images').upload(caminho, f, { cacheControl: '31536000', contentType: f.type })
       if (error) throw error
-
-      toast.success('✅ Produto publicado na loja com sucesso!')
-      setIsOpen(false)
-      onSuccess?.()
-    } catch (err) {
-      console.error('Erro ao publicar:', err)
-      toast.error('❌ Erro ao publicar produto')
+      const url = supabase.storage.from('product-images').getPublicUrl(caminho).data.publicUrl
+      setFormData(d => ({ ...d, fotos: [...d.fotos, url].slice(0, MAX_FOTOS_EXTRAS) }))
+    } catch {
+      toast.error('Não deu para enviar a foto.')
     } finally {
-      setIsLoading(false)
+      setEnviandoFoto(false)
     }
   }
 
-  const handleUnpublish = async () => {
-    try {
-      setIsLoading(true)
-
-      const { error } = await supabase
-        .from('products')
-        .update({
-          is_published: false,
-          is_visible_on_site: false,
-        })
-        .eq('id', product.id)
-
-      if (error) throw error
-
-      toast.success('✅ Produto removido da loja')
-      setIsOpen(false)
-      onSuccess?.()
-    } catch (err) {
-      console.error('Erro ao despublicar:', err)
-      toast.error('❌ Erro ao remover produto')
-    } finally {
-      setIsLoading(false)
+  function opcoesParaSalvar(): Opcao[] | null {
+    const grupos = formData.grupos
+      .map(g => ({ nome: g.nome.trim().slice(0, 20), valores: valoresDoTexto(g.texto) }))
+      .filter(g => g.nome || g.valores.length)
+    for (const g of grupos) {
+      if (!g.nome) { toast.error('Dê um nome para cada opção, como Tamanho ou Cor.'); return null }
+      if (!g.valores.length) { toast.error(`Escreva as escolhas de ${g.nome}, separadas por vírgula.`); return null }
     }
+    if (new Set(grupos.map(g => g.nome.toLowerCase())).size !== grupos.length) { toast.error('Duas opções estão com o mesmo nome.'); return null }
+    return grupos
   }
+
+  async function salvar(publicar: boolean) {
+    const opcoes = opcoesParaSalvar()
+    if (!opcoes) return
+    if (!(Number(formData.sale_price) > 0)) { toast.error('Informe o preço de venda na loja.'); return }
+    setIsLoading(true)
+    const base = {
+      site_title: formData.site_title,
+      site_description: formData.site_description,
+      site_slug: generateSlug(formData.site_title),
+      sale_price: formData.sale_price,
+      site_order: formData.site_order,
+      ...(publicar ? { is_published: true, is_visible_on_site: true, published_at: new Date().toISOString() } : {}),
+    }
+    let { error } = await supabase.from('products').update({ ...base, site_fotos: formData.fotos, opcoes, ficha: fichaDoTexto(formData.ficha) }).eq('id', product.id)
+    // Antes do SQL 013 não há ficha técnica: tenta sem ela
+    if (error && /ficha/.test(error.message)) ({ error } = await supabase.from('products').update({ ...base, site_fotos: formData.fotos, opcoes }).eq('id', product.id))
+    // Antes do SQL 012 não há fotos extras nem opções: salva o resto e avisa
+    if (error && /site_fotos|opcoes/.test(error.message)) {
+      ;({ error } = await supabase.from('products').update(base).eq('id', product.id))
+      if (!error && (formData.fotos.length || opcoes.length)) toast.message('Fotos extras e opções ainda estão sendo ativadas na sua conta.')
+    }
+    setIsLoading(false)
+    if (error) { toast.error(publicar ? 'Erro ao publicar o produto.' : 'Erro ao salvar.'); return }
+    toast.success(publicar ? 'Produto publicado na loja!' : 'Alterações salvas na loja.')
+    setIsOpen(false)
+    onSuccess?.()
+  }
+
+  async function handleUnpublish() {
+    if (!confirm('Tirar este produto da loja virtual? Ele continua no seu estoque.')) return
+    setIsLoading(true)
+    const { error } = await supabase.from('products').update({ is_published: false, is_visible_on_site: false }).eq('id', product.id)
+    setIsLoading(false)
+    if (error) { toast.error('Erro ao remover da loja.'); return }
+    toast.success('Produto removido da loja.')
+    setIsOpen(false)
+    onSuccess?.()
+  }
+
+  const grupos = formData.grupos
+  const mudarGrupo = (i: number, g: Partial<GrupoEditavel>) =>
+    setFormData(d => ({ ...d, grupos: d.grupos.map((x, k) => (k === i ? { ...x, ...g } : x)) }))
 
   return (
     <>
       <Button
-        onClick={() => setIsOpen(true)}
-        className={`flex items-center gap-2 ${
-          product.is_published
-            ? 'bg-green-500 hover:bg-green-600'
-            : 'bg-gray-400 hover:bg-gray-500'
-        } text-white`}
+        onClick={abrir}
+        className={`flex items-center gap-2 ${product.is_published ? 'bg-green-500 hover:bg-green-600' : 'bg-gray-400 hover:bg-gray-500'} text-white`}
       >
         <Upload className="w-4 h-4" />
         {product.is_published ? 'Publicado' : 'Publicar'}
       </Button>
 
-      {/* Modal */}
       {isOpen && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-start sm:items-center justify-center z-50 p-4 overflow-y-auto">
-          <div className="bg-white rounded-lg max-w-md w-full p-6">
-            <h2 className="text-2xl font-semibold mb-4">
-              {product.is_published ? 'Gerenciar Publicação' : 'Publicar na Loja'}
-            </h2>
+        <div className="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-50 sm:p-4" onClick={() => setIsOpen(false)}>
+          <div role="dialog" aria-modal="true" aria-label="Produto na loja" onClick={e => e.stopPropagation()}
+            className="bg-white text-gray-900 w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[94vh] overflow-y-auto">
+            <div className="sticky top-0 bg-white z-10 px-6 pt-5 pb-3 border-b flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-semibold">{product.is_published ? 'Produto na loja' : 'Publicar na loja'}</h2>
+                <p className="text-xs text-gray-500 mt-0.5">{product.is_published ? 'Edite como ele aparece para o cliente.' : 'Como o produto vai aparecer na sua loja virtual.'}</p>
+              </div>
+              <button onClick={() => setIsOpen(false)} aria-label="Fechar" className="w-10 h-10 -mr-2 flex items-center justify-center"><X className="w-5 h-5" /></button>
+            </div>
 
-            {!product.is_published ? (
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium mb-1">
-                    Título na Loja
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.site_title}
-                    onChange={e =>
-                      setFormData({ ...formData, site_title: e.target.value })
-                    }
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
+            <div className="px-6 py-5 space-y-5">
+              <label className="block text-sm space-y-1">
+                <span className="font-medium">Nome na loja</span>
+                <input value={formData.site_title} onChange={e => setFormData({ ...formData, site_title: e.target.value })} className={campo} />
+              </label>
 
-                <div>
-                  <label className="block text-sm font-medium mb-1">
-                    Descrição
-                  </label>
-                  <textarea
-                    value={formData.site_description}
-                    onChange={e =>
-                      setFormData({
-                        ...formData,
-                        site_description: e.target.value,
-                      })
-                    }
-                    rows={3}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
+              <label className="block text-sm space-y-1">
+                <span className="font-medium">Descrição</span>
+                <textarea value={formData.site_description} onChange={e => setFormData({ ...formData, site_description: e.target.value })} rows={4}
+                  placeholder="Tecido, caimento, medidas, cuidados. O que o cliente perguntaria na loja física."
+                  className={`${campo} h-auto py-2`} />
+              </label>
 
-                <div>
-                  <label className="block text-sm font-medium mb-1">
-                    Preço de Venda (R$)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={formData.sale_price}
-                    onChange={e =>
-                      setFormData({
-                        ...formData,
-                        sale_price: parseFloat(e.target.value),
-                      })
-                    }
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block text-sm space-y-1">
+                  <span className="font-medium">Preço na loja (R$)</span>
+                  <input type="number" step="0.01" min="0" inputMode="decimal" value={formData.sale_price}
+                    onChange={e => setFormData({ ...formData, sale_price: parseFloat(e.target.value) })} className={campo} />
+                </label>
+                <label className="block text-sm space-y-1">
+                  <span className="font-medium">Ordem</span>
+                  <input type="number" inputMode="numeric" value={formData.site_order}
+                    onChange={e => setFormData({ ...formData, site_order: parseInt(e.target.value) || 0 })} className={campo} />
+                </label>
+              </div>
+              {Number(product.unit_price) > Number(formData.sale_price) && (
+                <p className="text-xs text-emerald-700 -mt-3">A loja mostra o preço normal (R$ {Number(product.unit_price).toFixed(2).replace('.', ',')}) riscado, como promoção.</p>
+              )}
 
-                <div>
-                  <label className="block text-sm font-medium mb-1">
-                    Ordem na Loja
-                  </label>
-                  <input
-                    type="number"
-                    value={formData.site_order}
-                    onChange={e =>
-                      setFormData({
-                        ...formData,
-                        site_order: parseInt(e.target.value),
-                      })
-                    }
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
-                  <p className="text-xs text-gray-500 mt-1">
-                    Produtos com menor número aparecem primeiro
-                  </p>
-                </div>
-
-                <div className="flex gap-3">
-                  <button
-                    onClick={() => setIsOpen(false)}
-                    className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition"
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    onClick={handlePublish}
-                    disabled={isLoading}
-                    className="flex-1 px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded-lg transition disabled:opacity-50 flex items-center justify-center gap-2"
-                  >
-                    {isLoading && <Loader2 className="w-4 h-4 animate-spin" />}
-                    Publicar
-                  </button>
+              {/* Fotos */}
+              <div>
+                <p className="text-sm font-medium">Fotos</p>
+                <p className="text-xs text-gray-500">A primeira é a foto do cadastro. Acrescente até {MAX_FOTOS_EXTRAS}: costas, detalhe, no corpo.</p>
+                <div className="mt-2 flex gap-2 flex-wrap">
+                  {product.image_url && <img src={product.image_url} alt="Foto principal" className="w-16 h-20 rounded-xl object-cover ring-2 ring-gray-900" />}
+                  {formData.fotos.map((u, i) => (
+                    <div key={u} className="relative">
+                      <img src={u} alt={`Foto extra ${i + 1}`} className="w-16 h-20 rounded-xl object-cover" />
+                      <button onClick={() => setFormData(d => ({ ...d, fotos: d.fotos.filter(x => x !== u) }))} aria-label={`Tirar foto ${i + 1}`}
+                        className="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-white shadow flex items-center justify-center"><X className="w-4 h-4" /></button>
+                    </div>
+                  ))}
+                  {formData.fotos.length < MAX_FOTOS_EXTRAS && (
+                    <button onClick={() => arquivo.current?.click()} disabled={enviandoFoto} aria-label="Acrescentar foto"
+                      className="w-16 h-20 rounded-xl border-2 border-dashed border-gray-300 flex items-center justify-center text-gray-500 hover:border-gray-500">
+                      {enviandoFoto ? <Loader2 className="w-5 h-5 animate-spin" /> : <ImagePlus className="w-5 h-5" />}
+                    </button>
+                  )}
+                  <input ref={arquivo} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={enviarFoto} />
                 </div>
               </div>
-            ) : (
-              <div className="space-y-4">
-                <div className="bg-green-50 p-4 rounded-lg">
-                  <p className="text-sm text-green-800">
-                    ✅ Este produto está publicado na loja
-                  </p>
-                  <p className="text-xs text-green-700 mt-2">
-                    Publicado em:{' '}
-                    {new Date(product.published_at).toLocaleDateString('pt-BR')}
-                  </p>
-                </div>
 
-                <div className="text-sm text-gray-600 space-y-2">
-                  <p>
-                    <strong>Título:</strong> {product.site_title}
-                  </p>
-                  <p>
-                    <strong>Preço:</strong> R${' '}
-                    {product.sale_price?.toFixed(2).replace('.', ',')}
-                  </p>
-                  <p>
-                    <strong>Link da sua loja:</strong>{' '}
-                    <code className="bg-gray-100 px-2 py-1 rounded text-xs break-all">
-                      {window.location.origin}/loja/{product.user_id}
-                    </code>
-                  </p>
-                  <p className="text-xs text-gray-500">
-                    Esse link mostra todos os seus produtos publicados. Compartilhe o mesmo link para todos eles.
-                  </p>
-                </div>
-
-                <div className="flex gap-3">
-                  <button
-                    onClick={() => setIsOpen(false)}
-                    className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition"
-                  >
-                    Fechar
-                  </button>
-                  <button
-                    onClick={handleUnpublish}
-                    disabled={isLoading}
-                    className="flex-1 px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg transition disabled:opacity-50 flex items-center justify-center gap-2"
-                  >
-                    {isLoading && <Loader2 className="w-4 h-4 animate-spin" />}
-                    Remover
-                  </button>
+              {/* Opções */}
+              <div>
+                <p className="text-sm font-medium">Opções para o cliente escolher</p>
+                <p className="text-xs text-gray-500">Ex: Tamanho com P, M, G. O cliente escolhe antes de comprar e a escolha aparece no pedido e em Movimentações. O estoque continua sendo o total do produto.</p>
+                <div className="mt-3 space-y-3">
+                  {grupos.map((g, i) => (
+                    <div key={i} className="rounded-2xl border border-gray-200 p-3 space-y-2">
+                      <div className="flex gap-2">
+                        <input value={g.nome} onChange={e => mudarGrupo(i, { nome: e.target.value })} placeholder="Nome (Tamanho, Cor…)" maxLength={20} className={`${campo} flex-1`} />
+                        <button onClick={() => setFormData(d => ({ ...d, grupos: d.grupos.filter((_, k) => k !== i) }))} aria-label={`Tirar a opção ${g.nome || i + 1}`}
+                          className="w-11 h-11 rounded-xl border border-gray-200 flex items-center justify-center text-red-500"><Trash2 className="w-4 h-4" /></button>
+                      </div>
+                      <input value={g.texto} onChange={e => mudarGrupo(i, { texto: e.target.value })} placeholder="Escolhas separadas por vírgula: P, M, G" className={campo} />
+                      {valoresDoTexto(g.texto).length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {valoresDoTexto(g.texto).map(v => <span key={v} className="h-7 px-3 rounded-full bg-gray-100 text-xs font-medium flex items-center">{v}</span>)}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                  {grupos.length < 2 && (
+                    <button onClick={() => setFormData(d => ({ ...d, grupos: [...d.grupos, SUGESTOES[d.grupos.length] ?? { nome: '', texto: '' }] }))}
+                      className="h-11 px-4 rounded-xl border border-dashed border-gray-300 text-sm font-medium inline-flex items-center gap-2 hover:border-gray-500">
+                      <Plus className="w-4 h-4" /> {grupos.length ? 'Acrescentar outra opção' : 'Acrescentar opção (tamanho, cor…)'}
+                    </button>
+                  )}
                 </div>
               </div>
-            )}
+
+              {/* Ficha técnica */}
+              <label className="block text-sm space-y-1">
+                <span className="font-medium">Ficha técnica (opcional)</span>
+                <textarea value={formData.ficha} onChange={e => setFormData({ ...formData, ficha: e.target.value })} rows={4}
+                  placeholder={'Uma informação por linha, com dois-pontos:\nAltura: 30 cm\nPeso: 450 g\nMaterial: PVC'}
+                  className={`${campo} h-auto py-2 font-mono text-[13px]`} />
+                <span className="text-xs text-gray-500">Medidas, peso, material, composição. Aparece como tabela na ficha do produto.</span>
+              </label>
+              {fichaDoTexto(formData.ficha).length > 0 && (
+                <dl className="-mt-2 rounded-xl bg-gray-50 divide-y divide-gray-200 text-sm">
+                  {fichaDoTexto(formData.ficha).map(l => (
+                    <div key={l.nome} className="flex justify-between gap-4 px-3 py-2"><dt className="text-gray-500">{l.nome}</dt><dd className="font-medium text-right">{l.valor}</dd></div>
+                  ))}
+                </dl>
+              )}
+
+              {product.is_published && (
+                <p className="text-xs text-gray-500 break-all">Link da sua loja: <code className="bg-gray-100 px-1.5 py-0.5 rounded">{window.location.origin}/loja/{product.user_id}</code></p>
+              )}
+            </div>
+
+            <div className="sticky bottom-0 bg-white border-t px-6 py-4 flex gap-3">
+              {product.is_published ? (
+                <>
+                  <button onClick={handleUnpublish} disabled={isLoading}
+                    className="h-12 px-4 rounded-xl border border-red-200 text-red-600 text-sm font-medium disabled:opacity-50">Tirar da loja</button>
+                  <button onClick={() => salvar(false)} disabled={isLoading || enviandoFoto}
+                    className="flex-1 h-12 rounded-xl bg-gray-900 text-white font-semibold disabled:opacity-50 flex items-center justify-center gap-2">
+                    {isLoading && <Loader2 className="w-4 h-4 animate-spin" />} Salvar alterações
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button onClick={() => setIsOpen(false)} className="h-12 px-4 rounded-xl border border-gray-300 text-sm font-medium">Cancelar</button>
+                  <button onClick={() => salvar(true)} disabled={isLoading || enviandoFoto}
+                    className="flex-1 h-12 rounded-xl bg-green-600 hover:bg-green-700 text-white font-semibold disabled:opacity-50 flex items-center justify-center gap-2">
+                    {isLoading && <Loader2 className="w-4 h-4 animate-spin" />} Publicar na loja
+                  </button>
+                </>
+              )}
+            </div>
           </div>
         </div>
       )}

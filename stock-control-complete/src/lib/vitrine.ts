@@ -36,6 +36,12 @@ export type LojaPublica = {
   trocas?: string | null
 }
 
+/** Grupo de opções do produto: { nome: 'Tamanho', valores: ['P', 'M', 'G'] } (até 2 grupos). */
+export type Opcao = { nome: string; valores: string[] }
+export type Escolha = Record<string, string>
+/** Linha da ficha técnica: { nome: 'Altura', valor: '30 cm' } (até 12). */
+export type LinhaFicha = { nome: string; valor: string }
+
 export type ProdutoVitrine = {
   id: string
   name: string
@@ -49,6 +55,9 @@ export type ProdutoVitrine = {
   site_description?: string | null
   site_order?: number | null
   destaque?: boolean | null
+  site_fotos?: string[] | null
+  opcoes?: Opcao[] | null
+  ficha?: LinhaFicha[] | null
   created_at?: string | null
 }
 
@@ -62,7 +71,7 @@ export const CORES_SUGERIDAS = ['#17B0CF', '#E0452B', '#111827', '#7C3AED', '#DB
 
 /** Colunas que o público pode ler (o banco só libera estas; ver SQL 007 e 009). */
 export const COLUNAS_VITRINE =
-  'id, user_id, name, sku, category, quantity, unit_price, sale_price, image_url, site_title, site_description, site_slug, site_order, is_published, is_visible_on_site, destaque'
+  'id, user_id, name, sku, category, quantity, unit_price, sale_price, image_url, site_title, site_description, site_slug, site_order, is_published, is_visible_on_site, destaque, site_fotos, opcoes, ficha'
 
 export const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
@@ -167,6 +176,46 @@ export function abasDaLoja(lista: string[] | null, produtos: ProdutoVitrine[]): 
     if (usadas.has(k)) { abas.push(usadas.get(k)!); usadas.delete(k) }
   }
   return [...abas, ...usadas.values()]
+}
+
+/** Foto principal + extras, sem repetir, até 4. */
+export function fotosDo(p: ProdutoVitrine): string[] {
+  return [...new Set([p.image_url, ...(p.site_fotos ?? [])].filter((u): u is string => !!u))].slice(0, 4)
+}
+
+/** Grupos válidos (com nome e ao menos um valor). */
+export const gruposDe = (p: ProdutoVitrine): Opcao[] =>
+  (Array.isArray(p.opcoes) ? p.opcoes : []).filter(g => g && g.nome && Array.isArray(g.valores) && g.valores.length > 0)
+
+export const temOpcoes = (p: ProdutoVitrine) => gruposDe(p).length > 0
+
+/** "M · Preto", na ordem dos grupos do produto. */
+export function rotuloEscolha(p: ProdutoVitrine, e: Escolha): string {
+  return gruposDe(p).map(g => e[g.nome]).filter(Boolean).join(' · ')
+}
+
+export const escolhaCompleta = (p: ProdutoVitrine, e: Escolha) => gruposDe(p).every(g => g.valores.includes(e[g.nome]))
+
+/** Chave da linha da sacola: o mesmo produto em M e em G são duas linhas. */
+export const chaveItem = (id: string, e: Escolha) => `${id}|${JSON.stringify(Object.entries(e).sort())}`
+
+/** Linhas válidas da ficha técnica. */
+export const fichaDe = (p: ProdutoVitrine): LinhaFicha[] =>
+  (Array.isArray(p.ficha) ? p.ficha : []).filter(l => l && l.nome && l.valor)
+
+/** Texto "Altura: 30 cm" (uma por linha) vira a ficha; linha sem ":" é ignorada. Até 12 linhas. */
+export function fichaDoTexto(t: string): LinhaFicha[] {
+  return t.split('\n').map(l => {
+    const i = l.indexOf(':')
+    return i > 0 ? { nome: l.slice(0, i).trim().slice(0, 30), valor: l.slice(i + 1).trim().slice(0, 80) } : null
+  }).filter((l): l is LinhaFicha => !!l && !!l.nome && !!l.valor).slice(0, 12)
+}
+
+export const fichaParaTexto = (f: LinhaFicha[] | null | undefined) => (f ?? []).map(l => `${l.nome}: ${l.valor}`).join('\n')
+
+/** "P, M, G" digitado pelo lojista vira ["P", "M", "G"] (sem repetir, até 12). */
+export function valoresDoTexto(t: string): string[] {
+  return [...new Set(t.split(/[,;\n]/).map(v => v.trim()).filter(Boolean))].slice(0, 12).map(v => v.slice(0, 24))
 }
 
 // ---------- banco ----------

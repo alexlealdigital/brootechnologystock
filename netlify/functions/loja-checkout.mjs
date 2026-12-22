@@ -1,5 +1,6 @@
 // Cria o pedido e o pagamento no Mercado Pago DO LOJISTA. Preço e estoque saem do banco, nunca do navegador.
 import { env, json, faltando, sb, tokenDoLojista, UUID } from '../lib/conecta.mjs'
+import { validarEscolha } from '../lib/opcoes.mjs'
 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/
 
@@ -15,34 +16,51 @@ export default async (req) => {
   if (!UUID.test(seller)) return json(400, { erro: 'loja' })
   if (!nome || !EMAIL.test(email)) return json(400, { erro: 'comprador' })
   if (!itens.length || itens.length > 20) return json(400, { erro: 'itens' })
+  // Mesmo produto com opções diferentes (M e G) vira duas linhas; o estoque é conferido pela soma
   const pedidos = new Map()
   for (const it of itens) {
     const id = String(it.id || ''), qtd = Math.floor(Number(it.qtd))
     if (!UUID.test(id) || !(qtd >= 1 && qtd <= 99)) return json(400, { erro: 'itens' })
-    pedidos.set(id, (pedidos.get(id) || 0) + qtd)
+    const escolha = it.opcoes && typeof it.opcoes === 'object' ? it.opcoes : {}
+    const chave = `${id}|${JSON.stringify(Object.entries(escolha).sort())}`
+    const atual = pedidos.get(chave)
+    pedidos.set(chave, { id, escolha, qtd: (atual?.qtd || 0) + qtd })
   }
 
   try {
     const token = await tokenDoLojista(seller)
     if (!token) return json(409, { erro: 'sem_pagamento' })
 
-    const ids = [...pedidos.keys()].join(',')
-    const prods = await sb(`products?select=id,name,site_title,sale_price,unit_price,quantity,image_url&user_id=eq.${seller}&is_published=eq.true&is_visible_on_site=eq.true&id=in.(${ids})`)
-    if (!prods || prods.length !== pedidos.size) return json(409, { erro: 'indisponivel' })
+    const ids = [...new Set([...pedidos.values()].map(p => p.id))]
+    const filtro = `user_id=eq.${seller}&is_published=eq.true&is_visible_on_site=eq.true&id=in.(${ids.join(',')})`
+    let prods
+    try {
+      prods = await sb(`products?select=id,name,site_title,sale_price,unit_price,quantity,image_url,opcoes&${filtro}`)
+    } catch {
+      prods = await sb(`products?select=id,name,site_title,sale_price,unit_price,quantity,image_url&${filtro}`) // antes do SQL 012
+    }
+    if (!prods || prods.length !== ids.length) return json(409, { erro: 'indisponivel' })
+    const porId = new Map(prods.map(p => [p.id, p]))
+
+    const somaPorProduto = new Map()
+    for (const pd of pedidos.values()) somaPorProduto.set(pd.id, (somaPorProduto.get(pd.id) || 0) + pd.qtd)
 
     const linhas = []
-    for (const p of prods) {
-      const qtd = pedidos.get(p.id)
+    for (const pd of pedidos.values()) {
+      const p = porId.get(pd.id)
+      const nomeP = p.site_title || p.name
       const preco = Number(p.sale_price || p.unit_price)
       if (!(preco > 0)) return json(409, { erro: 'indisponivel', produto: p.name })
-      if (Number(p.quantity) < qtd) return json(409, { erro: 'estoque', produto: p.site_title || p.name, disponivel: Number(p.quantity) })
-      linhas.push({ id: p.id, nome: p.site_title || p.name, qtd, preco: Math.round(preco * 100) / 100, foto: p.image_url || null })
+      const rotulo = validarEscolha(p.opcoes, pd.escolha)
+      if (rotulo === null) return json(409, { erro: 'opcoes', produto: nomeP })
+      if (Number(p.quantity) < somaPorProduto.get(pd.id)) return json(409, { erro: 'estoque', produto: nomeP, disponivel: Number(p.quantity) })
+      linhas.push({ id: p.id, nome: rotulo ? `${nomeP} · ${rotulo}` : nomeP, opcoes: rotulo || null, qtd: pd.qtd, preco: Math.round(preco * 100) / 100, foto: p.image_url || null })
     }
     const total = Math.round(linhas.reduce((s, l) => s + l.preco * l.qtd, 0) * 100) / 100
 
     const [pedido] = await sb('pedidos_loja', {
       method: 'POST', prefer: 'return=representation',
-      body: [{ user_id: seller, itens: linhas.map(({ id, nome, qtd, preco }) => ({ id, nome, qtd, preco })), total, comprador_nome: nome, comprador_email: email }],
+      body: [{ user_id: seller, itens: linhas.map(({ id, nome, qtd, preco, opcoes }) => ({ id, nome, qtd, preco, ...(opcoes ? { opcoes } : {}) })), total, comprador_nome: nome, comprador_email: email }],
     })
 
     const site = env('SITE_URL').replace(/\/$/, '')

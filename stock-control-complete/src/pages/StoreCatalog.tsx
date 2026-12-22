@@ -3,7 +3,7 @@ import { useParams } from 'wouter'
 import { toast } from 'sonner'
 import {
   Search, Store, ShoppingBag, Minus, Plus, X, Loader2, MessageCircle, Instagram, MapPin, Clock,
-  FileText, ShieldCheck, Package, Truck, RefreshCw, CreditCard, Lock, ChevronRight, ArrowRight,
+  FileText, ShieldCheck, Package, Truck, RefreshCw, CreditCard, Lock, ChevronRight, ArrowRight, Check,
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { finalizarCompra, lojaAceitaPagamento } from '@/lib/conecta'
@@ -11,6 +11,7 @@ import {
   COLUNAS_VITRINE, TROCAS_PADRAO, abasDaLoja, brl, carregarCategoriasDaLoja, carregarLojaPublica, clarear, corValida,
   descontoPct, escolherDestaques, linkWhatsapp, nomeDoProduto, precoAntigo, precoDe, rotuloDocumento, seloDe,
   supabasePublico, textoSobre, type LojaPublica, type ProdutoVitrine,
+  chaveItem, escolhaCompleta, fichaDe, fotosDo, gruposDe, rotuloEscolha, temOpcoes, type Escolha,
 } from '@/lib/vitrine'
 
 /**
@@ -42,7 +43,8 @@ export default function StoreCatalog() {
   const [contato, setContato] = useState<ProdutoVitrine | null>(null)
   const [info, setInfo] = useState<Info | null>(null)
   const [aceitaPagamento, setAceitaPagamento] = useState(false)
-  const [carrinho, setCarrinho] = useState<Record<string, number>>({})
+  // Sacola: uma linha por produto + opção escolhida (Legging M e Legging G são duas linhas)
+  const [carrinho, setCarrinho] = useState<Record<string, { id: string; qtd: number; escolha: Escolha }>>({})
   const [carrinhoAberto, setCarrinhoAberto] = useState(false)
   const [retorno, setRetorno] = useState(() => new URLSearchParams(window.location.search).get('status'))
 
@@ -54,9 +56,12 @@ export default function StoreCatalog() {
       const consulta = (colunas: string) => supabasePublico().from('products').select(colunas)
         .eq('user_id', sellerId).eq('is_published', true).eq('is_visible_on_site', true)
         .order('site_order', { ascending: true })
+      // Bancos sem as colunas novas (SQL 009/012 ainda não rodados) continuam abrindo a loja
       let { data, error } = await consulta(COLUNAS_VITRINE)
-      // Antes do SQL 009 a coluna "destaque" não existe: a loja continua abrindo.
-      if (error) ({ data, error } = await consulta(COLUNAS_VITRINE.replace(', destaque', '')))
+      for (const tirar of [', ficha', ', site_fotos, opcoes, ficha', ', destaque, site_fotos, opcoes, ficha']) {
+        if (!error) break
+        ;({ data, error } = await consulta(COLUNAS_VITRINE.replace(tirar, '')))
+      }
       if (!vivo) return
       if (error) toast.error('Não deu para carregar os produtos. Atualize a página.')
       setLoja(cfg)
@@ -91,14 +96,20 @@ export default function StoreCatalog() {
       (!termo || nomeDoProduto(p).toLowerCase().includes(termo) || (p.site_description ?? '').toLowerCase().includes(termo)))
   }, [produtos, busca, categoria])
 
-  const adicionar = (p: ProdutoVitrine) => {
+  const adicionar = (p: ProdutoVitrine, escolha: Escolha = {}) => {
+    // Produto com tamanho/cor: abre a ficha para o cliente escolher antes
+    if (temOpcoes(p) && !escolhaCompleta(p, escolha)) { setAberto(p); return }
     const max = Math.max(0, Number(p.quantity ?? 99))
-    const atual = carrinho[p.id] || 0
-    if (atual >= max) { toast.error('Não há mais unidades em estoque.'); return }
-    setCarrinho(c => ({ ...c, [p.id]: atual + 1 }))
-    toast.success(`${nomeDoProduto(p)} na sacola.`)
+    const noCarrinho = Object.values(carrinho).filter(l => l.id === p.id).reduce((s, l) => s + l.qtd, 0)
+    if (noCarrinho >= max) { toast.error('Não há mais unidades em estoque.'); return }
+    const k = chaveItem(p.id, escolha)
+    setCarrinho(c => ({ ...c, [k]: { id: p.id, escolha, qtd: (c[k]?.qtd || 0) + 1 } }))
+    const rot = rotuloEscolha(p, escolha)
+    toast.success(`${nomeDoProduto(p)}${rot ? ` (${rot})` : ''} na sacola.`)
   }
-  const itensCarrinho = produtos.filter(p => carrinho[p.id]).map(p => ({ p, qtd: carrinho[p.id] }))
+  const itensCarrinho = Object.entries(carrinho)
+    .map(([chave, l]) => ({ chave, p: produtos.find(x => x.id === l.id)!, qtd: l.qtd, escolha: l.escolha }))
+    .filter(i => i.p)
   const totalCarrinho = itensCarrinho.reduce((s, i) => s + precoDe(i.p) * i.qtd, 0)
   const qtdCarrinho = itensCarrinho.reduce((s, i) => s + i.qtd, 0)
 
@@ -293,7 +304,7 @@ export default function StoreCatalog() {
         <FolhaProduto
           p={aberto} loja={loja} aceita={aceitaPagamento} temWhatsapp={!!loja?.whatsapp}
           onFechar={() => setAberto(null)}
-          onComprar={() => { adicionar(aberto); setAberto(null) }}
+          onComprar={e => { adicionar(aberto, e); setAberto(null) }}
           onPerguntar={() => perguntar(aberto)}
           onInfo={t => setInfo(t)}
         />
@@ -302,7 +313,7 @@ export default function StoreCatalog() {
       {carrinhoAberto && (
         <Carrinho
           seller={sellerId} itens={itensCarrinho} total={totalCarrinho}
-          onQtd={(id, qtd) => setCarrinho(c => { const n = { ...c }; if (qtd <= 0) delete n[id]; else n[id] = qtd; return n })}
+          onQtd={(chave, qtd) => setCarrinho(c => { const n = { ...c }; if (qtd <= 0) delete n[chave]; else n[chave] = { ...n[chave], qtd }; return n })}
           onClose={() => setCarrinhoAberto(false)}
         />
       )}
@@ -359,7 +370,7 @@ function Cartao({ p, aceita, onAbrir, onComprar, onPerguntar }: {
         {selo && <span className={`absolute top-3 left-3 rounded-full px-2.5 py-1 text-[11px] font-semibold shadow-sm ${TOM_SELO[selo.tom]}`}>{selo.texto}</span>}
         {aceita ? (
           !esgotado && (
-            <button onClick={onComprar} aria-label={`Adicionar ${nomeDoProduto(p)} à sacola`}
+            <button onClick={temOpcoes(p) ? onAbrir : onComprar} aria-label={temOpcoes(p) ? `Escolher opções de ${nomeDoProduto(p)}` : `Adicionar ${nomeDoProduto(p)} à sacola`}
               className="absolute bottom-3 right-3 w-10 h-10 rounded-full bg-white/95 text-[#141414] shadow-[0_4px_14px_rgba(0,0,0,.15)] flex items-center justify-center active:scale-90 transition hover:bg-[var(--loja)] hover:text-[var(--loja-txt)]">
               <Plus className="w-5 h-5" strokeWidth={2} />
             </button>
@@ -374,6 +385,7 @@ function Cartao({ p, aceita, onAbrir, onComprar, onPerguntar }: {
       <button onClick={onAbrir} className="mt-3 block w-full text-left">
         {p.category && <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-gray-400">{p.category}</p>}
         <h3 className="mt-0.5 text-[14px] leading-snug font-medium line-clamp-2">{nomeDoProduto(p)}</h3>
+        {gruposDe(p)[0] && <p className="mt-0.5 text-[11px] text-gray-500 truncate">{gruposDe(p)[0].valores.join(' · ')}</p>}
         <p className="mt-1.5 flex items-baseline gap-2">
           <span className="text-[15px] font-semibold">{brl(precoDe(p))}</span>
           {de && <span className="text-xs text-gray-400 line-through">{brl(de)}</span>}
@@ -416,7 +428,7 @@ function Vitrine({ itens, rotulo, aceita, onAbrir, onComprar, onPerguntar }: {
                     <span className="text-[22px] font-semibold">{brl(precoDe(p))}</span>
                   </p>
                   {aceita ? (
-                    <button onClick={() => onComprar(p)} disabled={esgotado}
+                    <button onClick={() => (temOpcoes(p) ? onAbrir(p) : onComprar(p))} disabled={esgotado}
                       className="h-11 px-5 rounded-full bg-white text-[#141414] text-sm font-semibold inline-flex items-center gap-1.5 disabled:opacity-60 active:scale-95 transition">
                       {esgotado ? 'Esgotado' : <>Comprar <ArrowRight className="w-4 h-4" /></>}
                     </button>
@@ -580,8 +592,16 @@ function Item({ icone, titulo, texto }: { icone: ReactNode; titulo: string; text
 
 function FolhaProduto({ p, loja, aceita, temWhatsapp, onFechar, onComprar, onPerguntar, onInfo }: {
   p: ProdutoVitrine; loja: LojaPublica | null; aceita: boolean; temWhatsapp: boolean
-  onFechar: () => void; onComprar: () => void; onPerguntar: () => void; onInfo: (t: Info) => void
+  onFechar: () => void; onComprar: (e: Escolha) => void; onPerguntar: () => void; onInfo: (t: Info) => void
 }) {
+  const fotos = fotosDo(p)
+  const grupos = gruposDe(p)
+  const [foto, setFoto] = useState(0)
+  const [escolha, setEscolha] = useState<Escolha>(() =>
+    Object.fromEntries(grupos.filter(g => g.valores.length === 1).map(g => [g.nome, g.valores[0]])))
+  const falta = grupos.find(g => !escolha[g.nome])
+  const trilho = useRef<HTMLDivElement>(null)
+  const irPara = (i: number) => { setFoto(i); trilho.current?.scrollTo({ left: i * trilho.current.clientWidth, behavior: 'smooth' }) }
   const q = Number(p.quantity ?? 1)
   const esgotado = q <= 0
   const de = precoAntigo(p)
@@ -595,7 +615,23 @@ function FolhaProduto({ p, loja, aceita, temWhatsapp, onFechar, onComprar, onPer
     <Modal onFechar={onFechar} rotulo={nomeDoProduto(p)} largo>
       <div className="sm:grid sm:grid-cols-2">
         <div className="relative aspect-[4/5] bg-[#EFEDE9] sm:rounded-l-[28px] overflow-hidden">
-          <Foto p={p} />
+          {fotos.length > 1 ? (
+            <div ref={trilho} onScroll={e => setFoto(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
+              className="absolute inset-0 flex overflow-x-auto snap-x snap-mandatory no-scrollbar">
+              {fotos.map((u, i) => (
+                <img key={u} src={u} alt={`${nomeDoProduto(p)}, foto ${i + 1} de ${fotos.length}`} loading={i ? 'lazy' : 'eager'}
+                  className="w-full h-full shrink-0 snap-center object-cover" />
+              ))}
+            </div>
+          ) : <Foto p={p} />}
+          {fotos.length > 1 && (
+            <div className="absolute bottom-3 inset-x-0 flex justify-center gap-1.5">
+              {fotos.map((u, i) => (
+                <button key={u} onClick={() => irPara(i)} aria-label={`Ver foto ${i + 1}`}
+                  className={`h-1.5 rounded-full transition-all ${i === foto ? 'w-6 bg-white' : 'w-1.5 bg-white/60'}`} />
+              ))}
+            </div>
+          )}
           {pct && <span className="absolute top-4 left-4 rounded-full px-3 py-1 text-xs font-semibold bg-[var(--loja)] text-[var(--loja-txt)]">-{pct}%</span>}
           <button onClick={onFechar} aria-label="Fechar" className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/90 shadow flex items-center justify-center sm:hidden"><X className="w-5 h-5" /></button>
         </div>
@@ -613,13 +649,57 @@ function FolhaProduto({ p, loja, aceita, temWhatsapp, onFechar, onComprar, onPer
             <span className={`w-2 h-2 rounded-full ${esgotado ? 'bg-red-500' : q <= 3 ? 'bg-amber-500' : 'bg-emerald-500'}`} />
             {esgotado ? 'Esgotado no momento' : q <= 3 ? `Só ${q} ${q === 1 ? 'disponível' : 'disponíveis'}` : 'Disponível para envio'}
           </p>
+          {fotos.length > 1 && (
+            <div className="mt-4 hidden sm:flex gap-2">
+              {fotos.map((u, i) => (
+                <button key={u} onClick={() => irPara(i)} aria-label={`Ver foto ${i + 1}`}
+                  className={`w-14 h-16 rounded-lg overflow-hidden ring-2 transition ${i === foto ? 'ring-[#141414]' : 'ring-transparent opacity-70 hover:opacity-100'}`}>
+                  <img src={u} alt="" className="w-full h-full object-cover" />
+                </button>
+              ))}
+            </div>
+          )}
+
+          {grupos.map(g => (
+            <fieldset key={g.nome} className="mt-5">
+              <legend className="text-sm font-semibold">
+                {g.nome}{escolha[g.nome] && <span className="font-normal text-gray-500">: {escolha[g.nome]}</span>}
+              </legend>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {g.valores.map(v => {
+                  const ativo = escolha[g.nome] === v
+                  return (
+                    <button key={v} type="button" aria-pressed={ativo} onClick={() => setEscolha(e => ({ ...e, [g.nome]: v }))}
+                      className={`min-w-[48px] h-11 px-4 rounded-full text-sm font-medium border transition inline-flex items-center justify-center gap-1.5 ${ativo ? 'bg-[#141414] text-white border-[#141414]' : 'bg-white border-black/15 hover:border-black/40'}`}>
+                      {ativo && <Check className="w-3.5 h-3.5" />}{v}
+                    </button>
+                  )
+                })}
+              </div>
+            </fieldset>
+          ))}
+
           {p.site_description && <p className="mt-5 text-[15px] text-gray-700 leading-relaxed whitespace-pre-line">{p.site_description}</p>}
+
+          {fichaDe(p).length > 0 && (
+            <div className="mt-5">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-400">Ficha técnica</p>
+              <dl className="mt-2 rounded-2xl bg-[#FAF9F7] divide-y divide-black/[0.06] text-sm">
+                {fichaDe(p).map(l => (
+                  <div key={l.nome} className="flex justify-between gap-4 px-4 py-2.5">
+                    <dt className="text-gray-500">{l.nome}</dt>
+                    <dd className="font-medium text-right">{l.valor}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          )}
 
           <div className="mt-6 grid gap-2">
             {aceita && (
-              <button onClick={onComprar} disabled={esgotado}
+              <button onClick={() => onComprar(escolha)} disabled={esgotado || !!falta}
                 className="h-14 rounded-full font-semibold text-[15px] inline-flex items-center justify-center gap-2 bg-[#141414] text-white disabled:bg-gray-200 disabled:text-gray-500 active:scale-[.99] transition">
-                <ShoppingBag className="w-5 h-5" strokeWidth={1.8} /> {esgotado ? 'Esgotado' : 'Adicionar à sacola'}
+                <ShoppingBag className="w-5 h-5" strokeWidth={1.8} /> {esgotado ? 'Esgotado' : falta ? `Escolha ${falta.nome.toLowerCase()}` : 'Adicionar à sacola'}
               </button>
             )}
             <button onClick={onPerguntar}
@@ -690,9 +770,9 @@ function ContactModal({ product, onClose }: { product: ProdutoVitrine; onClose: 
 // Sacola: nome e e-mail do comprador e pagamento no Mercado Pago do lojista
 function Carrinho({ seller, itens, total, onQtd, onClose }: {
   seller: string
-  itens: { p: ProdutoVitrine; qtd: number }[]
+  itens: { chave: string; p: ProdutoVitrine; qtd: number; escolha: Escolha }[]
   total: number
-  onQtd: (id: string, qtd: number) => void
+  onQtd: (chave: string, qtd: number) => void
   onClose: () => void
 }) {
   const [nome, setNome] = useState('')
@@ -703,12 +783,13 @@ function Carrinho({ seller, itens, total, onQtd, onClose }: {
     e.preventDefault()
     if (!itens.length) return
     setEnviando(true)
-    const r = await finalizarCompra(seller, itens.map(i => ({ id: i.p.id, qtd: i.qtd })), nome.trim(), email.trim())
+    const r = await finalizarCompra(seller, itens.map(i => ({ id: i.p.id, qtd: i.qtd, opcoes: i.escolha })), nome.trim(), email.trim())
     if (r.url) { window.location.href = r.url; return }
     setEnviando(false)
     if (r.erro === 'estoque') toast.error(`${r.produto}: só ${r.disponivel} em estoque.`)
     else if (r.erro === 'comprador') toast.error('Confira o seu nome e e-mail.')
     else if (r.erro === 'indisponivel') toast.error('Um produto saiu da loja. Atualize a página.')
+    else if (r.erro === 'opcoes') toast.error(`${r.produto}: as opções mudaram. Remova e escolha de novo.`)
     else if (r.erro === 'sem_pagamento') toast.error('Esta loja não está recebendo pagamentos agora. Fale com ela pelo WhatsApp.')
     else toast.error('Não deu para abrir o pagamento. Tente de novo.')
   }
@@ -728,17 +809,18 @@ function Carrinho({ seller, itens, total, onQtd, onClose }: {
           </div>
         ) : (
           <ul className="mt-2 divide-y divide-black/[0.07]">
-            {itens.map(({ p, qtd }) => (
-              <li key={p.id} className="py-4 flex items-center gap-3">
+            {itens.map(({ chave, p, qtd, escolha }) => (
+              <li key={chave} className="py-4 flex items-center gap-3">
                 <div className="w-16 h-20 rounded-xl overflow-hidden bg-[#EFEDE9] shrink-0"><Foto p={p} /></div>
                 <div className="flex-1 min-w-0">
                   <p className="font-medium text-sm line-clamp-2">{nomeDoProduto(p)}</p>
+                  {rotuloEscolha(p, escolha) && <p className="text-xs text-gray-500">{rotuloEscolha(p, escolha)}</p>}
                   <p className="text-sm font-semibold mt-1">{brl(precoDe(p) * qtd)}</p>
                 </div>
                 <div className="flex items-center rounded-full border border-black/15">
-                  <button type="button" aria-label="Menos um" onClick={() => onQtd(p.id, qtd - 1)} className="w-10 h-10 flex items-center justify-center"><Minus className="w-4 h-4" /></button>
+                  <button type="button" aria-label="Menos um" onClick={() => onQtd(chave, qtd - 1)} className="w-10 h-10 flex items-center justify-center"><Minus className="w-4 h-4" /></button>
                   <span className="w-6 text-center text-sm font-semibold">{qtd}</span>
-                  <button type="button" aria-label="Mais um" onClick={() => onQtd(p.id, Math.min(qtd + 1, Number(p.quantity ?? 99)))} className="w-10 h-10 flex items-center justify-center"><Plus className="w-4 h-4" /></button>
+                  <button type="button" aria-label="Mais um" onClick={() => onQtd(chave, Math.min(qtd + 1, Number(p.quantity ?? 99)))} className="w-10 h-10 flex items-center justify-center"><Plus className="w-4 h-4" /></button>
                 </div>
               </li>
             ))}

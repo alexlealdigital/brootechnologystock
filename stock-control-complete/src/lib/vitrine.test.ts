@@ -58,3 +58,26 @@ describe('abas de categoria da loja', () => {
     expect(abasDaLoja(null, prods)).toEqual(['Leggings', 'shorts', 'Bonés'])
   })
 })
+
+describe('fotos e opções do produto', () => {
+  it('galeria, rótulo da escolha e chave da sacola', async () => {
+    const v = await import('./vitrine')
+    const prod = p({ image_url: 'a.jpg', site_fotos: ['b.jpg', 'a.jpg', 'c.jpg', 'd.jpg'], opcoes: [{ nome: 'Tamanho', valores: ['P', 'M'] }, { nome: 'Cor', valores: ['Preto'] }, { nome: '', valores: [] }] })
+    expect(v.fotosDo(prod)).toEqual(['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg'])
+    expect(v.gruposDe(prod)).toHaveLength(2)
+    expect(v.rotuloEscolha(prod, { Cor: 'Preto', Tamanho: 'M' })).toBe('M · Preto')
+    expect(v.escolhaCompleta(prod, { Tamanho: 'M' })).toBe(false)
+    expect(v.escolhaCompleta(prod, { Tamanho: 'M', Cor: 'Preto' })).toBe(true)
+    expect(v.chaveItem('x', { Cor: 'Preto', Tamanho: 'M' })).toBe(v.chaveItem('x', { Tamanho: 'M', Cor: 'Preto' }))
+    expect(v.valoresDoTexto('P, M ,G, M,, GG')).toEqual(['P', 'M', 'G', 'GG'])
+  })
+})
+
+describe('ficha técnica', () => {
+  it('texto do lojista vira tabela e volta igual', async () => {
+    const v = await import('./vitrine')
+    const f = v.fichaDoTexto('Altura: 30 cm\nsem dois pontos\nPeso:450 g\n: vazio\nHora: 10:30')
+    expect(f).toEqual([{ nome: 'Altura', valor: '30 cm' }, { nome: 'Peso', valor: '450 g' }, { nome: 'Hora', valor: '10:30' }])
+    expect(v.fichaParaTexto(f)).toBe('Altura: 30 cm\nPeso: 450 g\nHora: 10:30')
+  })
+})
