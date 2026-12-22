@@ -3,7 +3,7 @@ import { useInventoryContext } from '@/contexts/InventoryContext'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Card } from '@/components/ui/Card'
-import { Plus, X, Pen, Trash2, Tag, Image as ImageIcon, Barcode, Box, Upload, Loader2, ChevronUp, ChevronDown } from 'lucide-react'
+import { Plus, X, Pen, Trash2, Tag, Image as ImageIcon, Barcode, Box, Upload, Loader2, ChevronUp, ChevronDown, Store } from 'lucide-react'
 import { Footer } from '@/components/ui/Footer'
 import { AppShell } from '@/components/AppShell'
 import PublishButton from '@/components/PublishButton'
@@ -20,6 +20,9 @@ export default function Products() {
   const [ehServico, setEhServico] = useState(false)
   const [showCatModal, setShowCatModal] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
+  // Atalho do Editar Produto para o editor da loja (fotos extras, opções, ficha técnica)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const [lojaDe, setLojaDe] = useState<any | null>(null)
   const [isUploading, setIsUploading] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const salvouForm = useAbandono('produto', showModal)
@@ -171,6 +174,8 @@ export default function Products() {
         </div>
       )}
 
+      {lojaDe && <PublishButton key={lojaDe.id} product={lojaDe} abertoDireto onFechar={() => setLojaDe(null)} onSuccess={refetch} />}
+
       {showModal && (
         <div className="fixed inset-0 bg-black/50 flex items-start sm:items-center justify-center z-[100] p-4 overflow-y-auto">
           <Card className="w-full max-w-2xl bg-card p-6 relative my-8">
@@ -279,6 +284,12 @@ export default function Products() {
                   </div>
                 </div>
               </div>
+              {editingId && (
+                <button type="button" onClick={() => { const p = products.find(x => x.id === editingId); setShowModal(false); if (p) setLojaDe(p) }}
+                  className="w-full h-12 rounded-xl border border-primary/50 text-primary font-semibold inline-flex items-center justify-center gap-2 hover:bg-primary/10 transition">
+                  <Store size={18} /> Fotos, opções e ficha da loja
+                </button>
+              )}
               <Button type="submit" className="w-full bg-primary text-white py-6 text-lg font-bold">{editingId ? 'Atualizar Produto' : 'Criar Produto'}</Button>
             </form>
           </Card>

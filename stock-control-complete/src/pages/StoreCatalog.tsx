@@ -614,7 +614,7 @@ function FolhaProduto({ p, loja, aceita, temWhatsapp, onFechar, onComprar, onPer
   return (
     <Modal onFechar={onFechar} rotulo={nomeDoProduto(p)} largo>
       <div className="sm:grid sm:grid-cols-2">
-        <div className="relative aspect-[4/5] bg-[#EFEDE9] sm:rounded-l-[28px] overflow-hidden">
+        <div className="relative aspect-[4/5] sm:aspect-auto sm:sticky sm:top-0 sm:self-start sm:h-[min(94vh,760px)] bg-[#EFEDE9] sm:rounded-l-[28px] overflow-hidden">
           {fotos.length > 1 ? (
             <div ref={trilho} onScroll={e => setFoto(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
               className="absolute inset-0 flex overflow-x-auto snap-x snap-mandatory no-scrollbar">
@@ -623,7 +623,7 @@ function FolhaProduto({ p, loja, aceita, temWhatsapp, onFechar, onComprar, onPer
                   className="w-full h-full shrink-0 snap-center object-cover" />
               ))}
             </div>
-          ) : <Foto p={p} />}
+          ) : <div className="absolute inset-0"><Foto p={p} /></div>}
           {fotos.length > 1 && (
             <div className="absolute bottom-3 inset-x-0 flex justify-center gap-1.5">
               {fotos.map((u, i) => (

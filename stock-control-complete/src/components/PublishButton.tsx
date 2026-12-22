@@ -9,6 +9,9 @@ interface PublishButtonProps {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   product: any
   onSuccess?: () => void
+  /** Abre o editor da loja direto, sem o botão (atalho da tela Editar Produto). */
+  abertoDireto?: boolean
+  onFechar?: () => void
 }
 
 type GrupoEditavel = { nome: string; texto: string }
@@ -22,8 +25,10 @@ const SUGESTOES: GrupoEditavel[] = [
 const campo = 'w-full h-11 px-3 border border-gray-300 rounded-xl bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-cyan-500'
 
 /** Publicar o produto na loja virtual e editar como ele aparece: texto, preço, fotos extras e opções. */
-export default function PublishButton({ product, onSuccess }: PublishButtonProps) {
-  const [isOpen, setIsOpen] = useState(false)
+export default function PublishButton({ product, onSuccess, abertoDireto = false, onFechar }: PublishButtonProps) {
+  const [aberto, setAberto] = useState(abertoDireto)
+  const isOpen = aberto
+  const setIsOpen = (v: boolean) => { setAberto(v); if (!v) onFechar?.() }
   const [isLoading, setIsLoading] = useState(false)
   const [enviandoFoto, setEnviandoFoto] = useState(false)
   const arquivo = useRef<HTMLInputElement>(null)
@@ -121,13 +126,13 @@ export default function PublishButton({ product, onSuccess }: PublishButtonProps
 
   return (
     <>
-      <Button
+      {!abertoDireto && <Button
         onClick={abrir}
         className={`flex items-center gap-2 ${product.is_published ? 'bg-green-500 hover:bg-green-600' : 'bg-gray-400 hover:bg-gray-500'} text-white`}
       >
         <Upload className="w-4 h-4" />
         {product.is_published ? 'Publicado' : 'Publicar'}
-      </Button>
+      </Button>}
 
       {isOpen && (
         <div className="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-50 sm:p-4" onClick={() => setIsOpen(false)}>
