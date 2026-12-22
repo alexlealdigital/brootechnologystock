@@ -72,6 +72,22 @@ export const VIDEOS_BASE: VideoBase[] = [
       'Cadastre clientes, fornecedores e representantes com o tipo de cada um. Na movimentação, escolha a entidade: cada registro mostra com quem foi a venda ou a compra.',
   },
   {
+    slug: 'meu-mei',
+    rotulo: 'Meu MEI',
+    titulo: 'Seu MEI em dia, sem susto',
+    duracao: '49 segundos',
+    descricao:
+      'Informe o que você vende e a data de abertura do MEI: o termômetro mostra quanto do limite do ano já foi usado (proporcional para quem abriu no meio do ano), a agenda lembra o DAS e a declaração, e o faturamento vem somado, separado em comércio e serviços.',
+  },
+  {
+    slug: 'categorias',
+    rotulo: 'Categorias',
+    titulo: 'Organizando os produtos por categoria',
+    duracao: '35 segundos',
+    descricao:
+      'Em Produtos, toque na etiqueta para criar categorias, mudar a ordem com as setas ou apagar. No cadastro, escolha a categoria de cada produto, e a lista passa a mostrá-la.',
+  },
+  {
     slug: 'ligar-loja',
     rotulo: 'Ligar a loja',
     titulo: 'Ligando a sua loja virtual',
