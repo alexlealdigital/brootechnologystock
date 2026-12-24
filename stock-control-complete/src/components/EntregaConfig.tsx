@@ -86,7 +86,7 @@ export function EntregaConfig() {
       <Chave ligado={c.combinar} onChange={v => mudar({ combinar: v })} titulo="Combinar a entrega pelo WhatsApp"
         texto="Para motoboy ou entrega na cidade. O cliente informa o celular e você combina depois do pagamento." />
 
-      <div className="rounded-xl border border-border/60 p-4 space-y-3">
+      <div className="space-y-3">
         <Chave ligado={c.envio} onChange={v => mudar({ envio: v })} titulo="Enviar pelos Correios e transportadoras"
           texto="O cliente vê o frete e o prazo na hora e paga junto com o produto. Usa a sua conta do Melhor Envio." />
         <div className="ml-8 space-y-3">
@@ -101,7 +101,7 @@ export function EntregaConfig() {
           ) : (
             <>
               <p className="text-xs text-muted-foreground">Não tem conta? Crie grátis em melhorenvio.com.br. Depois toque em Conectar e autorize o BrooStock. As etiquetas são pagas com o saldo da sua conta de lá.</p>
-              <Button variant="outline" onClick={conectar} disabled={abrindo}>
+              <Button onClick={conectar} disabled={abrindo} className="bg-primary text-primary-foreground">
                 {abrindo ? <><Loader2 size={16} className="animate-spin" /> Abrindo…</> : 'Conectar Melhor Envio'}
               </Button>
               {aviso === 'pro' && <p className="text-sm text-amber-300">O envio faz parte do plano Pro, que chega em breve.</p>}
@@ -109,7 +109,7 @@ export function EntregaConfig() {
             </>
           )}
           <label className="block text-sm space-y-1">
-            <span className="font-medium">CEP de onde os pacotes saem</span>
+            <span className="block font-medium">CEP de onde os pacotes saem</span>
             <input value={formatarCep(c.cep_origem)} onChange={e => mudar({ cep_origem: soDigitos(e.target.value) })} inputMode="numeric" placeholder="00000-000" className={`${campo} max-w-[10rem]`} />
           </label>
           <p className="text-xs text-muted-foreground">Para cotar o frete, cada produto precisa de peso e medidas da embalagem. Preencha em Produtos → Publicar → Peso e medidas.</p>
