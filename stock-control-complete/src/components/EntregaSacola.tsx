@@ -10,6 +10,19 @@ const campo = 'w-full h-12 rounded-2xl border border-black/15 px-4 bg-white text
 
 type Tipo = 'retirada' | 'combinar' | 'envio'
 
+/** Bolinha de escolha bem visível, na cor da loja (o rádio nativo some no modo escuro do celular). */
+function Marcador({ ativo }: { ativo: boolean }) {
+  return (
+    <span aria-hidden="true"
+      className="mt-0.5 shrink-0 w-6 h-6 rounded-full border-2 flex items-center justify-center transition"
+      style={ativo ? { background: 'var(--loja, #141414)', borderColor: 'var(--loja, #141414)' } : { borderColor: '#9ca3af' }}>
+      {ativo && <span className="w-2.5 h-2.5 rounded-full" style={{ background: 'var(--loja-txt, #fff)' }} />}
+    </span>
+  )
+}
+
+const bordaAtiva = { borderColor: 'var(--loja, #141414)', boxShadow: '0 0 0 1px var(--loja, #141414)' }
+
 /**
  * Etapa "Como você quer receber?" da sacola. Mostra só o que a loja oferece; loja sem entregas
  * configuradas não mostra nada (a compra segue como antes). Avisa o pai da escolha e do frete.
@@ -81,8 +94,9 @@ export function EntregaSacola({ seller, itens, onMudar }: {
   if (!cfg.configurada) return null
 
   const Opcao = ({ v, icone, titulo, texto }: { v: Tipo; icone: React.ReactNode; titulo: string; texto: string }) => (
-    <label className={`flex items-start gap-3 p-3 rounded-2xl border cursor-pointer transition ${tipo === v ? 'border-[#141414] bg-black/[0.03]' : 'border-black/10'}`}>
-      <input type="radio" name="entrega" checked={tipo === v} onChange={() => setTipo(v)} className="mt-1 accent-[#141414]" />
+    <label className="flex items-start gap-3 p-3 rounded-2xl border border-black/15 cursor-pointer transition focus-within:ring-2 focus-within:ring-black/30" style={tipo === v ? bordaAtiva : undefined}>
+      <input type="radio" name="entrega" checked={tipo === v} onChange={() => setTipo(v)} className="sr-only" />
+      <Marcador ativo={tipo === v} />
       <span className="text-[#141414] shrink-0 mt-0.5">{icone}</span>
       <span className="min-w-0">
         <span className="block text-sm font-semibold">{titulo}</span>
@@ -117,8 +131,9 @@ export function EntregaSacola({ seller, itens, onMudar }: {
           {opcoes && opcoes.length > 0 && (
             <div className="space-y-2" role="radiogroup" aria-label="Opções de frete">
               {opcoes.map(o => (
-                <label key={o.id} className={`flex items-center gap-3 p-3 rounded-2xl border cursor-pointer ${servico === o.id ? 'border-[#141414] bg-black/[0.03]' : 'border-black/10'}`}>
-                  <input type="radio" name="frete" checked={servico === o.id} onChange={() => setServico(o.id)} className="accent-[#141414]" />
+                <label key={o.id} className="flex items-center gap-3 p-3 rounded-2xl border border-black/15 cursor-pointer transition focus-within:ring-2 focus-within:ring-black/30" style={servico === o.id ? bordaAtiva : undefined}>
+                  <input type="radio" name="frete" checked={servico === o.id} onChange={() => setServico(o.id)} className="sr-only" />
+                  <Marcador ativo={servico === o.id} />
                   <span className="flex-1 min-w-0">
                     <span className="block text-sm font-semibold truncate">{o.empresa} {o.nome}</span>
                     <span className="block text-xs text-gray-500">{prazoTexto(o.prazo)}{o.destaque ? ` · ${o.destaque}` : ''}</span>

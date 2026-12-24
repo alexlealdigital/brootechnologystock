@@ -3,7 +3,7 @@ import { supabase } from '@/lib/supabase'
 import { Button } from '@/components/ui/Button'
 import { Upload, Loader2, X, ImagePlus, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { medidasCaixa, minhasCaixas, type Caixa } from '@/lib/entrega'
+import { CAIXAS_SUGERIDAS, medidasCaixa, minhasCaixas, salvarCaixas, type Caixa } from '@/lib/entrega'
 import { fichaDoTexto, fichaParaTexto, valoresDoTexto, type Opcao } from '@/lib/vitrine'
 
 interface PublishButtonProps {
@@ -52,8 +52,25 @@ export default function PublishButton({ product, onSuccess, abertoDireto = false
   const abrir = () => { setFormData(inicial()); setIsOpen(true) }
 
   // Caixas da loja: no produto, só tocar na caixa (P, M, G...). Sem caixas, medidas próprias.
+  // Loja que ainda não salvou caixas vê P, M e G sugeridas; ao escolher uma, elas são criadas sozinhas.
   const [caixas, setCaixas] = useState<Caixa[]>([])
-  useEffect(() => { if (isOpen) minhasCaixas().then(c => setCaixas(c ?? [])) }, [isOpen])
+  const [sugeridas, setSugeridas] = useState(false)
+  useEffect(() => {
+    if (!isOpen) return
+    minhasCaixas().then(c => {
+      if (c && c.length === 0) { setCaixas(CAIXAS_SUGERIDAS.map(x => ({ ...x, id: `sug-${x.nome}` }))); setSugeridas(true) }
+      else { setCaixas(c ?? []); setSugeridas(false) }
+    })
+  }, [isOpen])
+
+  /** Troca a caixa sugerida escolhida pela de verdade, criando P, M e G na conta. */
+  async function caixaDeVerdade(id: string): Promise<string | null> {
+    if (!id.startsWith('sug-')) return id
+    if (!(await salvarCaixas(CAIXAS_SUGERIDAS.map(x => ({ ...x }))))) return null
+    const novas = (await minhasCaixas()) ?? []
+    setCaixas(novas); setSugeridas(false)
+    return (novas.find(x => x.nome === id.slice(4))?.id as string | undefined) ?? null
+  }
   const sobMedida = !formData.caixa_id
 
   const generateSlug = (text: string) =>
@@ -115,6 +132,12 @@ export default function PublishButton({ product, onSuccess, abertoDireto = false
     if (!opcoes) return
     const medidas = medidasParaSalvar()
     if (!medidas) return
+    if (typeof medidas.caixa_id === 'string' && medidas.caixa_id.startsWith('sug-')) {
+      const id = await caixaDeVerdade(medidas.caixa_id)
+      if (!id) { toast.error('Não deu para criar as caixas agora. Tente de novo.'); return }
+      medidas.caixa_id = id
+      setFormData(f => ({ ...f, caixa_id: id }))
+    }
     if (!(Number(formData.sale_price) > 0)) { toast.error('Informe o preço de venda na loja.'); return }
     setIsLoading(true)
     const base = {
@@ -315,8 +338,8 @@ export default function PublishButton({ product, onSuccess, abertoDireto = false
                     </label>
                   ))}
                 </div>
-                {caixas.length === 0 && (
-                  <p className="mt-1.5 text-[11px] text-gray-500">Dica: cadastre suas caixas P, M e G em Loja virtual → Entrega. Aí aqui é só tocar na caixa.</p>
+                {sugeridas && (
+                  <p className="mt-1.5 text-[11px] text-gray-500">Tamanhos comuns. Se as suas caixas forem diferentes, ajuste em Loja virtual → Entrega.</p>
                 )}
               </div>
 
