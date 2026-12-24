@@ -79,21 +79,66 @@ export const soDigitos = s => String(s ?? '').replace(/\D/g, '')
 export const temMedidas = p => [p.peso_g, p.altura_cm, p.largura_cm, p.comprimento_cm].every(v => Number(v) > 0)
 
 /**
+ * Medidas de envio de um produto: as da caixa escolhida (P, M, G...) ou as próprias (sob medida).
+ * Devolve { a, l, c, peso_g, caixa_g } ou null se faltar algo.
+ */
+export function medidasDoProduto(p, caixas) {
+  const cx = p.caixa_id ? caixas.find(x => x.id === p.caixa_id) : null
+  const peso = Number(p.peso_g)
+  if (!(peso > 0)) return null
+  if (cx) return { a: Number(cx.altura_cm), l: Number(cx.largura_cm), c: Number(cx.comprimento_cm), peso_g: peso, caixa_g: Number(cx.peso_caixa_g) || 0 }
+  if (!temMedidas(p)) return null
+  return { a: Number(p.altura_cm), l: Number(p.largura_cm), c: Number(p.comprimento_cm), peso_g: peso, caixa_g: 0 }
+}
+
+const ordenar3 = (a, l, c) => [a, l, c].sort((x, y) => y - x)
+
+/**
+ * Monta o volume da sacola. Com as caixas da loja: a menor caixa onde cabe tudo (volume total e o
+ * maior item, em qualquer posição), com o peso dos produtos + o da caixa vazia. Se nenhuma caixa
+ * serve (ou a loja não cadastrou caixas), manda os itens soltos e o Melhor Envio divide em volumes.
+ */
+export function montarVolume(itens, caixas = []) {
+  const med = itens.map(i => ({ i, m: medidasDoProduto(i.p, caixas) }))
+  if (med.some(x => !x.m)) return { pacote: null, produtos: [], caixa: null, faltaMedida: true }
+  const volTotal = med.reduce((s, { i, m }) => s + m.a * m.l * m.c * i.qtd, 0)
+  const pesoItens = med.reduce((s, { i, m }) => s + m.peso_g * i.qtd, 0)
+  const maior = med.map(({ m }) => ordenar3(m.a, m.l, m.c)).reduce((acc, d) => acc.map((v, k) => Math.max(v, d[k])), [0, 0, 0])
+  const candidatas = [...caixas]
+    .map(cx => ({ cx, d: ordenar3(Number(cx.altura_cm), Number(cx.largura_cm), Number(cx.comprimento_cm)) }))
+    .filter(({ d }) => d[0] * d[1] * d[2] >= volTotal - 0.01 && d.every((v, k) => v >= maior[k]))
+    .sort((x, y) => x.d[0] * x.d[1] * x.d[2] - y.d[0] * y.d[1] * y.d[2])
+  if (candidatas.length) {
+    const { cx } = candidatas[0]
+    const pesoKg = Math.max(0.01, Math.round(pesoItens + (Number(cx.peso_caixa_g) || 0)) / 1000)
+    return {
+      pacote: { height: Number(cx.altura_cm), width: Number(cx.largura_cm), length: Number(cx.comprimento_cm), weight: pesoKg },
+      produtos: [], caixa: { id: cx.id, nome: cx.nome }, faltaMedida: false,
+    }
+  }
+  return {
+    pacote: null, caixa: null, faltaMedida: false,
+    produtos: med.map(({ i, m }) => ({
+      id: String(i.p.id), height: m.a, width: m.l, length: m.c,
+      weight: Math.round(m.peso_g + m.caixa_g) / 1000,
+      insurance_value: Math.round(Number(i.preco) * 100) / 100, quantity: i.qtd,
+    })),
+  }
+}
+
+/**
  * Cota no Melhor Envio. itens = [{ p: produto do banco, qtd, preco }].
  * Devolve só os serviços disponíveis: [{ id, nome, empresa, preco, prazo }].
  */
-export async function cotarME(token, cepOrigem, cepDestino, itens) {
+export async function cotarME(token, cepOrigem, cepDestino, itens, caixas = []) {
+  const volume = montarVolume(itens, caixas)
+  const seguro = Math.round(itens.reduce((s, i) => s + Number(i.preco) * i.qtd, 0) * 100) / 100
   const payload = {
     from: { postal_code: soDigitos(cepOrigem) },
     to: { postal_code: soDigitos(cepDestino) },
-    products: itens.map(({ p, qtd, preco }) => ({
-      id: String(p.id),
-      width: Number(p.largura_cm), height: Number(p.altura_cm), length: Number(p.comprimento_cm),
-      weight: Math.round(Number(p.peso_g)) / 1000,
-      insurance_value: Math.round(Number(preco) * 100) / 100,
-      quantity: qtd,
-    })),
-    options: { receipt: false, own_hand: false },
+    ...(volume.pacote
+      ? { package: volume.pacote, options: { receipt: false, own_hand: false, insurance_value: seguro } }
+      : { products: volume.produtos, options: { receipt: false, own_hand: false } }),
   }
   const r = await fetch(`${ME_BASE()}/api/v2/me/shipment/calculate`, {
     method: 'POST',
@@ -173,7 +218,10 @@ export async function itensDoBanco(seller, itens) {
   }
   if (!soma.size || soma.size > 20) return null
   const ids = [...soma.keys()]
-  const prods = await sb(`products?select=id,sale_price,unit_price,peso_g,altura_cm,largura_cm,comprimento_cm&user_id=eq.${seller}&is_published=eq.true&id=in.(${ids.join(',')})`)
+  const filtro = `user_id=eq.${seller}&is_published=eq.true&id=in.(${ids.join(',')})`
+  const base = 'id,sale_price,unit_price,peso_g,altura_cm,largura_cm,comprimento_cm'
+  let prods
+  try { prods = await sb(`products?select=${base},caixa_id&${filtro}`) } catch { prods = await sb(`products?select=${base}&${filtro}`) } // antes do SQL 015
   if (!prods || prods.length !== ids.length) return null
   return prods.map(p => ({ p, qtd: soma.get(p.id), preco: Number(p.sale_price || p.unit_price) }))
 }
@@ -181,14 +229,25 @@ export async function itensDoBanco(seller, itens) {
 /** Cotação do envio para a sacola; [] quando não dá (sem medidas, CEP fora de área etc.). */
 export async function cotarSacola(seller, entrega, itens, cep) {
   if (!entrega?.envio || soDigitos(cep).length !== 8) return { opcoes: [], motivo: 'cep' }
-  if (!itens.every(i => temMedidas(i.p))) return { opcoes: [], motivo: 'medidas' }
+  const caixas = await caixasDaLoja(seller)
+  if (montarVolume(itens, caixas).faltaMedida) return { opcoes: [], motivo: 'medidas' }
   const token = await tokenME(seller)
   if (!token) return { opcoes: [], motivo: 'conexao' }
   try {
-    return { opcoes: curarOpcoes(await cotarME(token, entrega.cepOrigem, cep, itens)), motivo: null }
+    return { opcoes: curarOpcoes(await cotarME(token, entrega.cepOrigem, cep, itens, caixas)), motivo: null }
   } catch (e) {
     console.error('[envio] cotação', e.message)
     return { opcoes: [], motivo: 'cotacao' }
   }
 }
 
+
+/** Caixas cadastradas pela loja ([] antes do SQL 015 ou se não houver). */
+export async function caixasDaLoja(seller) {
+  try {
+    const r = await sb(`loja_caixas?select=id,nome,altura_cm,largura_cm,comprimento_cm,peso_caixa_g&user_id=eq.${seller}&order=ordem`)
+    return Array.isArray(r) ? r : []
+  } catch {
+    return []
+  }
+}

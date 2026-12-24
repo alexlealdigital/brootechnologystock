@@ -133,3 +133,69 @@ export function resumoEntrega(e: any): string {
   }
   return ''
 }
+
+// ---- Caixas da loja (P, M, G e sob medida) ----
+
+export type Caixa = {
+  id?: string
+  nome: string
+  altura_cm: number | string
+  largura_cm: number | string
+  comprimento_cm: number | string
+  peso_caixa_g: number | string
+}
+
+/** Ponto de partida para quem ainda não cadastrou caixas: tamanhos comuns no mercado, que o lojista ajusta. */
+export const CAIXAS_SUGERIDAS: Caixa[] = [
+  { nome: 'P', altura_cm: 8, largura_cm: 11, comprimento_cm: 16, peso_caixa_g: 60 },
+  { nome: 'M', altura_cm: 12, largura_cm: 20, comprimento_cm: 30, peso_caixa_g: 200 },
+  { nome: 'G', altura_cm: 25, largura_cm: 30, comprimento_cm: 40, peso_caixa_g: 400 },
+]
+
+export const medidasCaixa = (c: Caixa) => `${c.comprimento_cm} × ${c.largura_cm} × ${c.altura_cm} cm`
+
+/** null = o SQL 015 ainda não rodou. */
+export async function minhasCaixas(): Promise<Caixa[] | null> {
+  const { data, error } = await supabase.from('loja_caixas').select('id,nome,altura_cm,largura_cm,comprimento_cm,peso_caixa_g').order('ordem')
+  if (error) return null
+  return (data ?? []) as Caixa[]
+}
+
+const num = (v: number | string) => Number(String(v).replace(',', '.'))
+
+/** Confere uma caixa; devolve a mensagem do problema ou null se está tudo certo. */
+export function problemaCaixa(c: Caixa): string | null {
+  if (!c.nome.trim()) return 'Dê um nome a cada caixa (ex: P, M, G).'
+  const d = [num(c.altura_cm), num(c.largura_cm), num(c.comprimento_cm)]
+  if (d.some(v => !(v > 0) || v > 100)) return `Caixa ${c.nome}: cada medida vai de 1 a 100 cm.`
+  const p = num(c.peso_caixa_g)
+  if (!(p >= 0) || p > 5000) return `Caixa ${c.nome}: o peso da caixa vazia vai de 0 a 5.000 g.`
+  return null
+}
+
+/** Grava a lista inteira: atualiza as que já existem, cria as novas e apaga as que saíram. */
+export async function salvarCaixas(lista: Caixa[]): Promise<boolean> {
+  const { data: u } = await supabase.auth.getUser()
+  if (!u.user) return false
+  const atuais = await minhasCaixas()
+  if (atuais === null) return false
+  const ficam = new Set(lista.filter(c => c.id).map(c => c.id))
+  const sair = atuais.filter(c => c.id && !ficam.has(c.id)).map(c => c.id as string)
+  if (sair.length) {
+    const { error } = await supabase.from('loja_caixas').delete().in('id', sair)
+    if (error) return false
+  }
+  const linhas = lista.map((c, i) => ({
+    ...(c.id ? { id: c.id } : {}),
+    user_id: u.user!.id,
+    nome: c.nome.trim().slice(0, 20),
+    altura_cm: num(c.altura_cm), largura_cm: num(c.largura_cm), comprimento_cm: num(c.comprimento_cm),
+    peso_caixa_g: Math.round(num(c.peso_caixa_g) || 0),
+    ordem: i,
+  }))
+  const novas = linhas.filter(l => !('id' in l))
+  const velhas = linhas.filter(l => 'id' in l)
+  if (velhas.length) { const { error } = await supabase.from('loja_caixas').upsert(velhas); if (error) return false }
+  if (novas.length) { const { error } = await supabase.from('loja_caixas').insert(novas); if (error) return false }
+  return true
+}

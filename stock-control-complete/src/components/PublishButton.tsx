@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { Button } from '@/components/ui/Button'
 import { Upload, Loader2, X, ImagePlus, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { medidasCaixa, minhasCaixas, type Caixa } from '@/lib/entrega'
 import { fichaDoTexto, fichaParaTexto, valoresDoTexto, type Opcao } from '@/lib/vitrine'
 
 interface PublishButtonProps {
@@ -39,6 +40,7 @@ export default function PublishButton({ product, onSuccess, abertoDireto = false
     site_order: product.site_order || 0,
     fotos: (Array.isArray(product.site_fotos) ? product.site_fotos : []) as string[],
     ficha: fichaParaTexto(Array.isArray(product.ficha) ? product.ficha : []),
+    caixa_id: (product.caixa_id as string | null) || '',
     peso_g: product.peso_g ? String(product.peso_g) : '',
     altura_cm: product.altura_cm ? String(product.altura_cm) : '',
     largura_cm: product.largura_cm ? String(product.largura_cm) : '',
@@ -48,6 +50,11 @@ export default function PublishButton({ product, onSuccess, abertoDireto = false
   const [formData, setFormData] = useState(inicial)
 
   const abrir = () => { setFormData(inicial()); setIsOpen(true) }
+
+  // Caixas da loja: no produto, só tocar na caixa (P, M, G...). Sem caixas, medidas próprias.
+  const [caixas, setCaixas] = useState<Caixa[]>([])
+  useEffect(() => { if (isOpen) minhasCaixas().then(c => setCaixas(c ?? [])) }, [isOpen])
+  const sobMedida = !formData.caixa_id
 
   const generateSlug = (text: string) =>
     text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w\s-]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-').trim()
@@ -85,16 +92,22 @@ export default function PublishButton({ product, onSuccess, abertoDireto = false
     return grupos
   }
 
-  /** Peso e medidas da embalagem (para o frete): tudo vazio ou tudo preenchido. */
-  function medidasParaSalvar(): Record<string, number | null> | null {
+  /** Envio: caixa da loja + peso, ou peso e medidas próprias (sob medida). Tudo vazio também vale. */
+  function medidasParaSalvar(): Record<string, number | string | null> | null {
     const num = (v: string) => { const n = Number(String(v).replace(',', '.')); return v.trim() === '' ? null : n }
+    if (formData.caixa_id) {
+      const peso = num(formData.peso_g)
+      if (peso === null || !(peso > 0)) { toast.error('Informe o peso do produto em gramas.'); return null }
+      if (peso > 30000) { toast.error('O peso vai até 30.000 g (30 kg).'); return null }
+      return { caixa_id: formData.caixa_id, peso_g: Math.round(peso), altura_cm: null, largura_cm: null, comprimento_cm: null }
+    }
     const m = { peso_g: num(formData.peso_g), altura_cm: num(formData.altura_cm), largura_cm: num(formData.largura_cm), comprimento_cm: num(formData.comprimento_cm) }
     const vals = Object.values(m)
     if (vals.every(v => v === null)) return m
     if (vals.some(v => v === null || !(v > 0))) { toast.error('Preencha o peso e as três medidas da embalagem, ou deixe todos em branco.'); return null }
     if (m.peso_g! > 30000) { toast.error('O peso vai até 30.000 g (30 kg).'); return null }
     if ([m.altura_cm, m.largura_cm, m.comprimento_cm].some(v => v! > 200)) { toast.error('Cada medida vai até 200 cm.'); return null }
-    return { ...m, peso_g: Math.round(m.peso_g!) }
+    return { ...m, peso_g: Math.round(m.peso_g!), ...(caixas.length ? { caixa_id: null } : {}) }
   }
 
   async function salvar(publicar: boolean) {
@@ -114,6 +127,10 @@ export default function PublishButton({ product, onSuccess, abertoDireto = false
     }
     let { error } = await supabase.from('products').update({ ...base, site_fotos: formData.fotos, opcoes, ficha: fichaDoTexto(formData.ficha), ...medidas }).eq('id', product.id)
     // Antes do SQL 014 não há peso e medidas: tenta sem eles
+    if (error && /caixa_id/.test(error.message)) {
+      const semCaixa = { ...medidas }; delete semCaixa.caixa_id
+      ;({ error } = await supabase.from('products').update({ ...base, site_fotos: formData.fotos, opcoes, ficha: fichaDoTexto(formData.ficha), ...semCaixa }).eq('id', product.id))
+    }
     if (error && /peso_g|altura_cm|largura_cm|comprimento_cm/.test(error.message)) ({ error } = await supabase.from('products').update({ ...base, site_fotos: formData.fotos, opcoes, ficha: fichaDoTexto(formData.ficha) }).eq('id', product.id))
     // Antes do SQL 013 não há ficha técnica: tenta sem ela
     if (error && /ficha/.test(error.message)) ({ error } = await supabase.from('products').update({ ...base, site_fotos: formData.fotos, opcoes }).eq('id', product.id))
@@ -263,18 +280,44 @@ export default function PublishButton({ product, onSuccess, abertoDireto = false
                 </dl>
               )}
 
-              {/* Peso e medidas (frete) */}
+              {/* Envio: caixa e peso (frete) */}
               <div>
-                <p className="text-sm font-medium">Peso e medidas da embalagem</p>
-                <p className="text-xs text-gray-500">Para calcular o frete na sacola. Meça a caixa ou o envelope já fechado. Se você não envia pelos Correios, pode deixar em branco.</p>
+                <p className="text-sm font-medium">Envio</p>
+                <p className="text-xs text-gray-500">Para calcular o frete na sacola. Se você não envia pelos Correios, pode deixar em branco.</p>
+                {caixas.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="Caixa de envio">
+                    {caixas.map(cx => {
+                      const ativo = formData.caixa_id === cx.id
+                      return (
+                        <button key={cx.id} type="button" role="radio" aria-checked={ativo} onClick={() => setFormData({ ...formData, caixa_id: cx.id as string })}
+                          className={`px-3 py-2 rounded-xl border text-left ${ativo ? 'border-cyan-600 bg-cyan-50 ring-1 ring-cyan-600' : 'border-gray-300 bg-white'}`}>
+                          <span className="block text-sm font-semibold text-gray-900">Caixa {cx.nome}</span>
+                          <span className="block text-[11px] text-gray-500">{medidasCaixa(cx)}</span>
+                        </button>
+                      )
+                    })}
+                    <button type="button" role="radio" aria-checked={sobMedida} onClick={() => setFormData({ ...formData, caixa_id: '' })}
+                      className={`px-3 py-2 rounded-xl border text-left ${sobMedida ? 'border-cyan-600 bg-cyan-50 ring-1 ring-cyan-600' : 'border-gray-300 bg-white'}`}>
+                      <span className="block text-sm font-semibold text-gray-900">Sob medida</span>
+                      <span className="block text-[11px] text-gray-500">outra embalagem</span>
+                    </button>
+                  </div>
+                )}
                 <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {([['peso_g', 'Peso (g)', '300'], ['altura_cm', 'Altura (cm)', '4'], ['largura_cm', 'Largura (cm)', '20'], ['comprimento_cm', 'Compr. (cm)', '30']] as const).map(([k, rot, ex]) => (
+                  <label className="block text-xs space-y-1">
+                    <span className="text-gray-600">Peso do produto (g)</span>
+                    <input value={formData.peso_g} onChange={e => setFormData({ ...formData, peso_g: e.target.value })} inputMode="decimal" placeholder="Ex: 300" className={campo} />
+                  </label>
+                  {sobMedida && ([['altura_cm', 'Altura (cm)', '4'], ['largura_cm', 'Largura (cm)', '20'], ['comprimento_cm', 'Compr. (cm)', '30']] as const).map(([k, rot, ex]) => (
                     <label key={k} className="block text-xs space-y-1">
                       <span className="text-gray-600">{rot}</span>
                       <input value={formData[k]} onChange={e => setFormData({ ...formData, [k]: e.target.value })} inputMode="decimal" placeholder={`Ex: ${ex}`} className={campo} />
                     </label>
                   ))}
                 </div>
+                {caixas.length === 0 && (
+                  <p className="mt-1.5 text-[11px] text-gray-500">Dica: cadastre suas caixas P, M e G em Loja virtual → Entrega. Aí aqui é só tocar na caixa.</p>
+                )}
               </div>
 
               {product.is_published && (
