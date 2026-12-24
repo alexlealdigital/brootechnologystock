@@ -39,6 +39,10 @@ export default function PublishButton({ product, onSuccess, abertoDireto = false
     site_order: product.site_order || 0,
     fotos: (Array.isArray(product.site_fotos) ? product.site_fotos : []) as string[],
     ficha: fichaParaTexto(Array.isArray(product.ficha) ? product.ficha : []),
+    peso_g: product.peso_g ? String(product.peso_g) : '',
+    altura_cm: product.altura_cm ? String(product.altura_cm) : '',
+    largura_cm: product.largura_cm ? String(product.largura_cm) : '',
+    comprimento_cm: product.comprimento_cm ? String(product.comprimento_cm) : '',
     grupos: (Array.isArray(product.opcoes) ? (product.opcoes as Opcao[]) : []).map(g => ({ nome: g.nome, texto: g.valores.join(', ') })) as GrupoEditavel[],
   })
   const [formData, setFormData] = useState(inicial)
@@ -81,9 +85,23 @@ export default function PublishButton({ product, onSuccess, abertoDireto = false
     return grupos
   }
 
+  /** Peso e medidas da embalagem (para o frete): tudo vazio ou tudo preenchido. */
+  function medidasParaSalvar(): Record<string, number | null> | null {
+    const num = (v: string) => { const n = Number(String(v).replace(',', '.')); return v.trim() === '' ? null : n }
+    const m = { peso_g: num(formData.peso_g), altura_cm: num(formData.altura_cm), largura_cm: num(formData.largura_cm), comprimento_cm: num(formData.comprimento_cm) }
+    const vals = Object.values(m)
+    if (vals.every(v => v === null)) return m
+    if (vals.some(v => v === null || !(v > 0))) { toast.error('Preencha o peso e as três medidas da embalagem, ou deixe todos em branco.'); return null }
+    if (m.peso_g! > 30000) { toast.error('O peso vai até 30.000 g (30 kg).'); return null }
+    if ([m.altura_cm, m.largura_cm, m.comprimento_cm].some(v => v! > 200)) { toast.error('Cada medida vai até 200 cm.'); return null }
+    return { ...m, peso_g: Math.round(m.peso_g!) }
+  }
+
   async function salvar(publicar: boolean) {
     const opcoes = opcoesParaSalvar()
     if (!opcoes) return
+    const medidas = medidasParaSalvar()
+    if (!medidas) return
     if (!(Number(formData.sale_price) > 0)) { toast.error('Informe o preço de venda na loja.'); return }
     setIsLoading(true)
     const base = {
@@ -94,7 +112,9 @@ export default function PublishButton({ product, onSuccess, abertoDireto = false
       site_order: formData.site_order,
       ...(publicar ? { is_published: true, is_visible_on_site: true, published_at: new Date().toISOString() } : {}),
     }
-    let { error } = await supabase.from('products').update({ ...base, site_fotos: formData.fotos, opcoes, ficha: fichaDoTexto(formData.ficha) }).eq('id', product.id)
+    let { error } = await supabase.from('products').update({ ...base, site_fotos: formData.fotos, opcoes, ficha: fichaDoTexto(formData.ficha), ...medidas }).eq('id', product.id)
+    // Antes do SQL 014 não há peso e medidas: tenta sem eles
+    if (error && /peso_g|altura_cm|largura_cm|comprimento_cm/.test(error.message)) ({ error } = await supabase.from('products').update({ ...base, site_fotos: formData.fotos, opcoes, ficha: fichaDoTexto(formData.ficha) }).eq('id', product.id))
     // Antes do SQL 013 não há ficha técnica: tenta sem ela
     if (error && /ficha/.test(error.message)) ({ error } = await supabase.from('products').update({ ...base, site_fotos: formData.fotos, opcoes }).eq('id', product.id))
     // Antes do SQL 012 não há fotos extras nem opções: salva o resto e avisa
@@ -242,6 +262,20 @@ export default function PublishButton({ product, onSuccess, abertoDireto = false
                   ))}
                 </dl>
               )}
+
+              {/* Peso e medidas (frete) */}
+              <div>
+                <p className="text-sm font-medium">Peso e medidas da embalagem</p>
+                <p className="text-xs text-gray-500">Para calcular o frete na sacola. Meça a caixa ou o envelope já fechado. Se você não envia pelos Correios, pode deixar em branco.</p>
+                <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {([['peso_g', 'Peso (g)', '300'], ['altura_cm', 'Altura (cm)', '4'], ['largura_cm', 'Largura (cm)', '20'], ['comprimento_cm', 'Compr. (cm)', '30']] as const).map(([k, rot, ex]) => (
+                    <label key={k} className="block text-xs space-y-1">
+                      <span className="text-gray-600">{rot}</span>
+                      <input value={formData[k]} onChange={e => setFormData({ ...formData, [k]: e.target.value })} inputMode="decimal" placeholder={`Ex: ${ex}`} className={campo} />
+                    </label>
+                  ))}
+                </div>
+              </div>
 
               {product.is_published && (
                 <p className="text-xs text-gray-500 break-all">Link da sua loja: <code className="bg-gray-100 px-1.5 py-0.5 rounded">{window.location.origin}/loja/{product.user_id}</code></p>

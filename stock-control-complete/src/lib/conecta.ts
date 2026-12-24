@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase'
+import type { EscolhaEntrega } from '@/lib/entrega'
 
 /** Conecta: loja virtual que recebe no Mercado Pago do próprio lojista. */
 export type StatusConexao = { conectado: boolean; desde: string | null; disponivel: boolean }
@@ -40,12 +41,12 @@ export async function lojaAceitaPagamento(seller: string): Promise<boolean> {
 
 export type ItemCarrinho = { id: string; qtd: number; opcoes?: Record<string, string> }
 
-export async function finalizarCompra(seller: string, itens: ItemCarrinho[], nome: string, email: string):
+export async function finalizarCompra(seller: string, itens: ItemCarrinho[], nome: string, email: string, entrega?: EscolhaEntrega | null):
   Promise<{ url?: string; erro?: string; produto?: string; disponivel?: number }> {
   try {
     const r = await fetch('/.netlify/functions/loja-checkout', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ seller, itens, nome, email }),
+      body: JSON.stringify({ seller, itens, nome, email, ...(entrega ? { entrega } : {}) }),
     })
     const d = await r.json().catch(() => ({}))
     if (r.ok && d.url) return { url: d.url }

@@ -7,6 +7,8 @@ import {
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { finalizarCompra, lojaAceitaPagamento } from '@/lib/conecta'
+import { EntregaSacola } from '@/components/EntregaSacola'
+import type { EscolhaEntrega } from '@/lib/entrega'
 import {
   COLUNAS_VITRINE, TROCAS_PADRAO, abasDaLoja, brl, carregarCategoriasDaLoja, carregarLojaPublica, clarear, corValida,
   descontoPct, escolherDestaques, linkWhatsapp, nomeDoProduto, precoAntigo, precoDe, rotuloDocumento, seloDe,
@@ -778,18 +780,27 @@ function Carrinho({ seller, itens, total, onQtd, onClose }: {
   const [nome, setNome] = useState('')
   const [email, setEmail] = useState('')
   const [enviando, setEnviando] = useState(false)
+  const [ent, setEnt] = useState<{ escolha: EscolhaEntrega | null; frete: number; exige: boolean }>({ escolha: null, frete: 0, exige: false })
+  const itensEntrega = useMemo(() => itens.map(i => ({ id: i.p.id, qtd: i.qtd })), [itens])
+  const totalComFrete = total + (ent.escolha ? ent.frete : 0)
+  const faltaEntrega = ent.exige && !ent.escolha
 
   async function pagar(e: React.FormEvent) {
     e.preventDefault()
     if (!itens.length) return
+    if (faltaEntrega) { toast.error('Escolha como você quer receber e complete os dados.'); return }
     setEnviando(true)
-    const r = await finalizarCompra(seller, itens.map(i => ({ id: i.p.id, qtd: i.qtd, opcoes: i.escolha })), nome.trim(), email.trim())
+    const r = await finalizarCompra(seller, itens.map(i => ({ id: i.p.id, qtd: i.qtd, opcoes: i.escolha })), nome.trim(), email.trim(), ent.escolha)
     if (r.url) { window.location.href = r.url; return }
     setEnviando(false)
     if (r.erro === 'estoque') toast.error(`${r.produto}: só ${r.disponivel} em estoque.`)
     else if (r.erro === 'comprador') toast.error('Confira o seu nome e e-mail.')
     else if (r.erro === 'indisponivel') toast.error('Um produto saiu da loja. Atualize a página.')
     else if (r.erro === 'opcoes') toast.error(`${r.produto}: as opções mudaram. Remova e escolha de novo.`)
+    else if (r.erro === 'frete') toast.error('O valor do frete mudou. Toque em Calcular de novo.')
+    else if (r.erro === 'endereco') toast.error('Confira o endereço de entrega.')
+    else if (r.erro === 'telefone') toast.error('Informe o seu WhatsApp com DDD.')
+    else if (r.erro === 'entrega') toast.error('Escolha como você quer receber.')
     else if (r.erro === 'sem_pagamento') toast.error('Esta loja não está recebendo pagamentos agora. Fale com ela pelo WhatsApp.')
     else toast.error('Não deu para abrir o pagamento. Tente de novo.')
   }
@@ -826,16 +837,23 @@ function Carrinho({ seller, itens, total, onQtd, onClose }: {
             ))}
           </ul>
         )}
-        <div className="flex items-center justify-between py-4 border-t border-black/[0.07]">
-          <span className="text-gray-600">Total</span><span className="text-xl font-semibold">{brl(total)}</span>
+        {itens.length > 0 && <div className="pt-4 border-t border-black/[0.07]"><EntregaSacola seller={seller} itens={itensEntrega} onMudar={setEnt} /></div>}
+        <div className="py-4 border-t border-black/[0.07] space-y-1">
+          {ent.escolha && ent.frete > 0 && (
+            <>
+              <div className="flex items-center justify-between text-sm text-gray-600"><span>Produtos</span><span>{brl(total)}</span></div>
+              <div className="flex items-center justify-between text-sm text-gray-600"><span>Frete</span><span>{brl(ent.frete)}</span></div>
+            </>
+          )}
+          <div className="flex items-center justify-between"><span className="text-gray-600">Total</span><span className="text-xl font-semibold">{brl(totalComFrete)}</span></div>
         </div>
         <div className="space-y-3">
           <input required value={nome} onChange={e => setNome(e.target.value)} placeholder="Seu nome" autoComplete="name" maxLength={120} className={campo} />
           <input required type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="Seu e-mail (para o recibo)" autoComplete="email" inputMode="email" className={campo} />
         </div>
-        <button type="submit" disabled={enviando || !itens.length}
+        <button type="submit" disabled={enviando || !itens.length || faltaEntrega}
           className="w-full mt-4 h-14 rounded-full font-semibold text-[15px] inline-flex items-center justify-center gap-2 bg-[#141414] text-white disabled:opacity-60">
-          {enviando ? <><Loader2 className="w-4 h-4 animate-spin" /> Abrindo o pagamento…</> : <><Lock className="w-4 h-4" /> Pagar {brl(total)}</>}
+          {enviando ? <><Loader2 className="w-4 h-4 animate-spin" /> Abrindo o pagamento…</> : <><Lock className="w-4 h-4" /> Pagar {brl(totalComFrete)}</>}
         </button>
         <p className="text-xs text-gray-500 text-center mt-3">Pix ou cartão, na tela segura do Mercado Pago.</p>
       </form>

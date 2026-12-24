@@ -1,8 +1,41 @@
 // Cria o pedido e o pagamento no Mercado Pago DO LOJISTA. Preço e estoque saem do banco, nunca do navegador.
 import { env, json, faltando, sb, tokenDoLojista, UUID } from '../lib/conecta.mjs'
 import { validarEscolha } from '../lib/opcoes.mjs'
+import { cotarSacola, enderecoValido, entregaDaLoja, itensDoBanco, soDigitos } from '../lib/envio.mjs'
 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/
+
+/**
+ * Entrega escolhida pelo comprador, conferida com o que a loja oferece. Loja que ainda não
+ * configurou entregas segue como antes (sem etapa de entrega). O frete do envio é recotado aqui.
+ * Devolve { entrega, frete } ou { erro }.
+ */
+async function resolverEntrega(seller, pedido, itensBrutos) {
+  const loja = await entregaDaLoja(seller)
+  if (!loja) return { entrega: null, frete: 0 }
+  const tipo = String(pedido?.tipo || '')
+  const telefone = soDigitos(pedido?.telefone).slice(0, 13)
+  if (tipo === 'retirada' && loja.retirada) return { entrega: { tipo, endereco_loja: loja.retiradaEndereco || null }, frete: 0 }
+  if (tipo === 'combinar' && loja.combinar) {
+    if (telefone.length < 10) return { erro: 'telefone' }
+    return { entrega: { tipo, telefone }, frete: 0 }
+  }
+  if (tipo === 'envio' && loja.envio) {
+    const endereco = enderecoValido(pedido?.endereco)
+    if (!endereco) return { erro: 'endereco' }
+    if (telefone.length < 10) return { erro: 'telefone' }
+    const itens = await itensDoBanco(seller, itensBrutos)
+    if (!itens) return { erro: 'indisponivel' }
+    const { opcoes } = await cotarSacola(seller, loja, itens, endereco.cep)
+    const s = opcoes.find(o => o.id === Number(pedido?.servico))
+    if (!s) return { erro: 'frete' } // a cotação mudou ou o serviço saiu: o comprador recalcula
+    return {
+      entrega: { tipo, servico: { id: s.id, nome: s.nome, empresa: s.empresa, prazo: s.prazo }, endereco, telefone },
+      frete: s.preco,
+    }
+  }
+  return { erro: 'entrega' }
+}
 
 export default async (req) => {
   if (req.method !== 'POST') return json(405, { erro: 'metodo' })
@@ -56,17 +89,24 @@ export default async (req) => {
       if (Number(p.quantity) < somaPorProduto.get(pd.id)) return json(409, { erro: 'estoque', produto: nomeP, disponivel: Number(p.quantity) })
       linhas.push({ id: p.id, nome: rotulo ? `${nomeP} · ${rotulo}` : nomeP, opcoes: rotulo || null, qtd: pd.qtd, preco: Math.round(preco * 100) / 100, foto: p.image_url || null })
     }
-    const total = Math.round(linhas.reduce((s, l) => s + l.preco * l.qtd, 0) * 100) / 100
+    const subtotal = Math.round(linhas.reduce((s, l) => s + l.preco * l.qtd, 0) * 100) / 100
+    const ent = await resolverEntrega(seller, b.entrega, itens)
+    if (ent.erro) return json(409, { erro: ent.erro })
+    const frete = Math.round(Number(ent.frete || 0) * 100) / 100
+    const total = Math.round((subtotal + frete) * 100) / 100
 
     const [pedido] = await sb('pedidos_loja', {
       method: 'POST', prefer: 'return=representation',
-      body: [{ user_id: seller, itens: linhas.map(({ id, nome, qtd, preco, opcoes }) => ({ id, nome, qtd, preco, ...(opcoes ? { opcoes } : {}) })), total, comprador_nome: nome, comprador_email: email }],
+      body: [{ user_id: seller, itens: linhas.map(({ id, nome, qtd, preco, opcoes }) => ({ id, nome, qtd, preco, ...(opcoes ? { opcoes } : {}) })), total, frete, entrega: ent.entrega, comprador_nome: nome, comprador_email: email }],
     })
 
     const site = env('SITE_URL').replace(/\/$/, '')
     const pct = Math.max(0, Math.min(10, Number(env('CONECTA_COMISSAO_PCT') || 0)))
     const pref = {
-      items: linhas.map(l => ({ id: l.id, title: l.nome.slice(0, 250), quantity: l.qtd, unit_price: l.preco, currency_id: 'BRL', ...(l.foto ? { picture_url: l.foto } : {}) })),
+      items: [
+        ...linhas.map(l => ({ id: l.id, title: l.nome.slice(0, 250), quantity: l.qtd, unit_price: l.preco, currency_id: 'BRL', ...(l.foto ? { picture_url: l.foto } : {}) })),
+        ...(frete > 0 ? [{ id: 'frete', title: `Frete · ${ent.entrega.servico.empresa} ${ent.entrega.servico.nome}`.trim().slice(0, 250), quantity: 1, unit_price: frete, currency_id: 'BRL' }] : []),
+      ],
       payer: { name: nome, email },
       external_reference: pedido.id,
       notification_url: `${site}/.netlify/functions/loja-webhook?seller=${seller}`,
@@ -76,7 +116,7 @@ export default async (req) => {
         failure: `${site}/loja/${seller}?pedido=${pedido.id}&status=falhou`,
       },
       auto_return: 'approved',
-      ...(pct > 0 ? { marketplace_fee: Math.round(total * pct) / 100 } : {}),
+      ...(pct > 0 ? { marketplace_fee: Math.round(subtotal * pct) / 100 } : {}),
     }
     const r = await fetch('https://api.mercadopago.com/checkout/preferences', {
       method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', 'x-idempotency-key': pedido.id },

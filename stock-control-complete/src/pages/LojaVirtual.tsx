@@ -1,19 +1,28 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { CheckCircle2, ExternalLink, Copy, Store, Wallet, Package, Loader2, Unplug, Paintbrush } from 'lucide-react'
+import { CheckCircle2, ExternalLink, Copy, Store, Wallet, Package, Loader2, Unplug, Paintbrush, Truck } from 'lucide-react'
 import { AppShell } from '@/components/AppShell'
 import { Button } from '@/components/ui/Button'
 import { supabase } from '@/lib/supabase'
 import { VitrineConfig, DestaquesConfig } from '@/components/VitrineConfig'
+import { EntregaConfig } from '@/components/EntregaConfig'
+import { resumoEntrega } from '@/lib/entrega'
 import { conectarMercadoPago, desconectarMercadoPago, statusConexao, type StatusConexao } from '@/lib/conecta'
 
-type Pedido = { id: string; status: string; total: number; comprador_nome: string | null; criado_em: string; forma_pagamento: string | null }
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Pedido = { id: string; status: string; total: number; comprador_nome: string | null; criado_em: string; forma_pagamento: string | null; frete?: number | null; entrega?: any }
 
 const MSG_RETORNO: Record<string, [string, 'ok' | 'erro']> = {
   ok: ['Mercado Pago conectado! As vendas da loja caem direto na sua conta.', 'ok'],
   cancelado: ['Conexão cancelada. Você pode conectar quando quiser.', 'erro'],
   expirou: ['O link de conexão expirou. Toque em Conectar de novo.', 'erro'],
   erro: ['Não deu para conectar agora. Tente de novo em instantes.', 'erro'],
+}
+const MSG_RETORNO_ME: Record<string, [string, 'ok' | 'erro']> = {
+  ok: ['Melhor Envio conectado! Agora informe o CEP de saída e salve as formas de entrega.', 'ok'],
+  cancelado: ['Conexão com o Melhor Envio cancelada.', 'erro'],
+  expirou: ['O link de conexão expirou. Toque em Conectar Melhor Envio de novo.', 'erro'],
+  erro: ['Não deu para conectar o Melhor Envio agora. Tente de novo em instantes.', 'erro'],
 }
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const ROTULO_STATUS: Record<string, string> = { pendente: 'Aguardando pagamento', pago: 'Pago', recusado: 'Recusado', cancelado: 'Cancelado', divergente: 'Conferir' }
@@ -30,18 +39,22 @@ export default function LojaVirtual() {
     const { data } = await supabase.auth.getUser()
     setUid(data.user?.id ?? '')
     setSt(await statusConexao())
-    const { data: ps } = await supabase.from('pedidos_loja')
-      .select('id,status,total,comprador_nome,criado_em,forma_pagamento').order('criado_em', { ascending: false }).limit(20)
-    setPedidos((ps as Pedido[]) ?? [])
+    const base = 'id,status,total,comprador_nome,criado_em,forma_pagamento'
+    const r1 = await supabase.from('pedidos_loja').select(`${base},frete,entrega`).order('criado_em', { ascending: false }).limit(20)
+    const r = r1.error ? await supabase.from('pedidos_loja').select(base).order('criado_em', { ascending: false }).limit(20) : r1 // antes do SQL 014
+    setPedidos(((r.data ?? []) as unknown) as Pedido[])
   }
 
   useEffect(() => {
     carregar()
-    const q = new URLSearchParams(window.location.search).get('mp')
-    if (q && MSG_RETORNO[q]) {
-      const [m, tipo] = MSG_RETORNO[q]
+    const params = new URLSearchParams(window.location.search)
+    const q = params.get('mp'), qm = params.get('me')
+    const ret = (q && MSG_RETORNO[q]) || (qm && MSG_RETORNO_ME[qm])
+    if (ret) {
+      const [m, tipo] = ret
       if (tipo === 'ok') toast.success(m); else toast.error(m)
       history.replaceState(null, '', '/integracoes')
+      if (qm) setTimeout(() => document.getElementById('entrega')?.scrollIntoView({ behavior: 'smooth' }), 400)
     }
   }, [])
 
@@ -104,36 +117,48 @@ export default function LojaVirtual() {
           </div>
         </section>
 
-        {/* Passo 2: vitrine */}
+        {/* Passo 2: entrega */}
+        <section id="entrega" className="rounded-xl border border-border/60 bg-card/40 p-5 scroll-mt-20">
+          <div className="flex items-start gap-3">
+            <Truck className="text-primary shrink-0 mt-0.5" size={22} />
+            <div className="flex-1 min-w-0">
+              <h2 className="font-semibold">2. Escolha como o cliente recebe</h2>
+              <p className="mt-1 mb-4 text-sm text-muted-foreground">Ligue as formas que você usa. O cliente escolhe na sacola, antes de pagar.</p>
+              <EntregaConfig />
+            </div>
+          </div>
+        </section>
+
+        {/* Passo 3: vitrine */}
         <section className="rounded-xl border border-border/60 bg-card/40 p-5">
           <div className="flex items-start gap-3">
             <Paintbrush className="text-primary shrink-0 mt-0.5" size={22} />
             <div className="flex-1 min-w-0">
-              <h2 className="font-semibold">2. Monte a sua vitrine</h2>
+              <h2 className="font-semibold">3. Monte a sua vitrine</h2>
               <p className="mt-1 mb-4 text-sm text-muted-foreground">Logo, cor e os dados da sua empresa. É o que o cliente vê no topo e no fim da loja.</p>
               <VitrineConfig />
             </div>
           </div>
         </section>
 
-        {/* Passo 3: produtos e destaques */}
+        {/* Passo 4: produtos e destaques */}
         <section className="rounded-xl border border-border/60 bg-card/40 p-5">
           <div className="flex items-start gap-3">
             <Package className="text-primary shrink-0 mt-0.5" size={22} />
             <div className="flex-1 min-w-0">
-              <h2 className="font-semibold">3. Publique e destaque os produtos</h2>
+              <h2 className="font-semibold">4. Publique e destaque os produtos</h2>
               <p className="mt-1 mb-4 text-sm text-muted-foreground">Em Produtos, toque em Publicar no que você quer vender. Aqui, escolha até 6 para ficarem em destaque. Preço e estoque vêm do BrooStock: produto sem estoque aparece como esgotado.</p>
               <DestaquesConfig />
             </div>
           </div>
         </section>
 
-        {/* Passo 3: link */}
+        {/* Passo 5: link */}
         <section className="rounded-xl border border-border/60 bg-card/40 p-5">
           <div className="flex items-start gap-3">
             <Store className="text-primary shrink-0 mt-0.5" size={22} />
             <div className="flex-1 min-w-0">
-              <h2 className="font-semibold">4. Divulgue o link da sua loja</h2>
+              <h2 className="font-semibold">5. Divulgue o link da sua loja</h2>
               <p className="mt-1 text-sm text-muted-foreground">Coloque na bio do Instagram e mande no WhatsApp.</p>
               {link && (
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -154,10 +179,14 @@ export default function LojaVirtual() {
           ) : (
             <ul className="mt-3 divide-y divide-border/50">
               {pedidos.map(p => (
-                <li key={p.id} className="py-2.5 flex items-center justify-between gap-3 text-sm">
+                <li key={p.id} className="py-2.5 flex items-start justify-between gap-3 text-sm">
                   <div className="min-w-0">
                     <p className="font-medium truncate">{p.comprador_nome || 'Cliente'}</p>
                     <p className="text-xs text-muted-foreground">{new Date(p.criado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })} · {ROTULO_STATUS[p.status] ?? p.status}</p>
+                    {resumoEntrega(p.entrega) && (
+                      <p className="text-xs text-muted-foreground mt-0.5 flex items-start gap-1"><Truck size={12} className="mt-0.5 shrink-0" />
+                        <span>{resumoEntrega(p.entrega)}{Number(p.frete) > 0 ? ` · frete ${brl(Number(p.frete))}` : ''}</span></p>
+                    )}
                   </div>
                   <span className={`font-semibold shrink-0 ${p.status === 'pago' ? 'text-emerald-400' : 'text-muted-foreground'}`}>{brl(Number(p.total))}</span>
                 </li>
