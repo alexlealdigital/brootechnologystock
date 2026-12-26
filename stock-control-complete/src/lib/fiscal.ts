@@ -228,19 +228,35 @@ export async function consultarNota(id: string): Promise<Nota | null> {
   return status === 200 && d.nota ? (d.nota as Nota) : null
 }
 
-export async function sugerirNcm(texto: string): Promise<{ codigo: string; descricao: string }[]> {
+/** 'limite' = passou das buscas por hora; lista vazia = nada encontrado pelo nome. */
+export async function sugerirNcm(texto: string): Promise<{ codigo: string; descricao: string }[] | 'limite'> {
   const { status, d } = await chamar('fiscal-ncm', { texto })
+  if (status === 429) return 'limite'
   return status === 200 && Array.isArray(d.sugestoes) ? d.sugestoes : []
 }
 
-export async function notasDosPedidos(ids: string[]): Promise<Record<string, Nota>> {
+/**
+ * Nota que representa o pedido (lista da mais antiga para a mais nova).
+ * Valendo: só notas valendo. Teste: a nota valendo viva vem antes, para um teste nunca escondê-la.
+ */
+export function notaDoPedido(notas: Nota[], ambiente: Nota['ambiente']): Nota | undefined {
+  const ultima = (a: Nota['ambiente']) => notas.filter(n => n.ambiente === a).pop()
+  const valendo = ultima('producao')
+  if (ambiente === 'producao') return valendo
+  return valendo?.status === 'autorizada' || valendo?.status === 'processando' ? valendo : ultima('homologacao')
+}
+
+export async function notasDosPedidos(ids: string[], ambiente: Nota['ambiente']): Promise<Record<string, Nota>> {
   if (!ids.length) return {}
   const { data, error } = await supabase.from('notas_fiscais')
     .select('id,pedido_id,tipo,ambiente,status,numero,mensagem,danfe_url,valor,destinatario,criado_em')
     .in('pedido_id', ids).order('criado_em', { ascending: true })
   if (error || !data) return {}
   const mapa: Record<string, Nota> = {}
-  for (const n of data as Nota[]) if (n.pedido_id) mapa[n.pedido_id] = n // a mais recente fica
+  for (const id of ids) {
+    const n = notaDoPedido((data as Nota[]).filter(x => x.pedido_id === id), ambiente)
+    if (n) mapa[id] = n
+  }
   return mapa
 }
 

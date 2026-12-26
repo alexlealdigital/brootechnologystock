@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { CheckCircle2, ExternalLink, Copy, Store, Wallet, Package, Loader2, Unplug, Paintbrush, Truck, Receipt, FileText } from 'lucide-react'
 import { AppShell } from '@/components/AppShell'
@@ -10,7 +10,7 @@ import { resumoEntrega } from '@/lib/entrega'
 import { FiscalConfig } from '@/components/FiscalConfig'
 import { EmitirNota } from '@/components/EmitirNota'
 import { NotaGovBr } from '@/components/NotaGovBr'
-import { minhaEmpresaFiscal, notasDosPedidos, type EmpresaSalva, type Nota } from '@/lib/fiscal'
+import { consultarNota, minhaEmpresaFiscal, notasDosPedidos, type EmpresaSalva, type Nota } from '@/lib/fiscal'
 import { conectarMercadoPago, desconectarMercadoPago, statusConexao, type StatusConexao } from '@/lib/conecta'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -43,6 +43,7 @@ export default function LojaVirtual() {
   const [emitindo, setEmitindo] = useState<Pedido | null>(null)
   const [govbr, setGovbr] = useState<Pedido | null>(null)
   const [nomeLoja, setNomeLoja] = useState('')
+  const rodadas = useRef(0)
 
   async function carregar() {
     const { data } = await supabase.auth.getUser()
@@ -61,9 +62,27 @@ export default function LojaVirtual() {
     setFiscal(e)
     if (e && e !== 'indisponivel') {
       setNomeLoja(e.nome_fantasia || e.razao_social)
-      setNotas(await notasDosPedidos(lista.filter(p => p.status === 'pago').map(p => p.id)))
+      setNotas(await notasDosPedidos(lista.filter(p => p.status === 'pago').map(p => p.id), e.ambiente))
     }
   }
+
+  // Notas em análise: confere ao abrir a página (ou fechar a janela da nota) e depois a cada 30 s, por uns 5 minutos
+  useEffect(() => {
+    if (emitindo) { rodadas.current = 0; return } // a janela aberta já confere sozinha
+    const pendentes = Object.entries(notas).filter(([, n]) => n.status === 'processando')
+    if (!pendentes.length) { rodadas.current = 0; return }
+    if (rodadas.current >= 11) return
+    const t = setTimeout(async () => {
+      rodadas.current++
+      const novas = await Promise.all(pendentes.map(([, n]) => consultarNota(n.id)))
+      setNotas(m => {
+        const r = { ...m }
+        pendentes.forEach(([pedidoId, antiga], i) => { const n = novas[i]; if (n && r[pedidoId]?.id === antiga.id) r[pedidoId] = n })
+        return r
+      })
+    }, rodadas.current === 0 ? 0 : 30000)
+    return () => clearTimeout(t)
+  }, [notas, emitindo])
 
   function abrirNota(p: Pedido) {
     if (!fiscal || fiscal === 'indisponivel') { setGovbr(p); return }

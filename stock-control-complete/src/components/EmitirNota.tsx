@@ -34,10 +34,11 @@ export function EmitirNota({ pedido, empresa, nomeLoja, notaAtual, onFechar, onM
   const [descricao, setDescricao] = useState(empresa.descricao_servico || '')
   const [ncms, setNcms] = useState<Record<string, string>>({})
   const [salvos, setSalvos] = useState<Record<string, string>>({})
-  const [sugestoes, setSugestoes] = useState<Record<string, Sugestao[] | 'buscando'>>({})
+  const [sugestoes, setSugestoes] = useState<Record<string, Sugestao[] | 'buscando' | 'limite'>>({})
   const [trocando, setTrocando] = useState<Record<string, boolean>>({})
-  // Uma nota de teste não vale como a nota de verdade: em produção, o pedido pode ter uma nova
-  const doAmbiente = notaAtual && notaAtual.ambiente === empresa.ambiente ? notaAtual : undefined
+  // Uma nota de teste não vale como a nota de verdade: em produção, o pedido pode ter uma nova.
+  // A nota valendo abre sempre, mesmo com a loja de volta ao modo teste.
+  const doAmbiente = notaAtual && (notaAtual.ambiente === empresa.ambiente || notaAtual.ambiente === 'producao') ? notaAtual : undefined
   const [nota, setNota] = useState<Nota | undefined>(doAmbiente && doAmbiente.status !== 'erro' ? doAmbiente : undefined)
   const [erro, setErro] = useState<string | null>(doAmbiente?.status === 'erro' ? doAmbiente.mensagem : null)
   const [enviando, setEnviando] = useState(false)
@@ -63,15 +64,18 @@ export function EmitirNota({ pedido, empresa, nomeLoja, notaAtual, onFechar, onM
     setSugestoes(s => ({ ...s, [it.id]: r }))
   }
 
-  // Nota em processamento: confere sozinho a cada 4 s, por até 1 minuto
+  // Nota em processamento: confere a cada 4 s no primeiro minuto e depois a cada 20 s, por uns 5 minutos.
+  // Passa dos 3 minutos em que o servidor libera a nota que não chegou à Focus.
   useEffect(() => {
     if (nota?.status !== 'processando') return
-    if (tentativas.current >= 15) return
+    if (tentativas.current >= 27) return
     const t = setTimeout(async () => {
       tentativas.current++
       const n = await consultarNota(nota.id)
-      if (n) { setNota(n); onMudou(n); if (n.status === 'erro') { setErro(n.mensagem); setNota(undefined) } }
-    }, 4000)
+      if (!n) { setNota(x => x && { ...x }); return } // falha de conexão: continua tentando
+      onMudou(n)
+      if (n.status === 'erro') { setErro(n.mensagem); setNota(undefined) } else setNota(n)
+    }, tentativas.current < 15 ? 4000 : 20000)
     return () => clearTimeout(t)
   }, [nota]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -209,7 +213,7 @@ export function EmitirNota({ pedido, empresa, nomeLoja, notaAtual, onFechar, onM
                       <p className="text-sm"><span className="font-medium">{it.nome}</span> <span className="text-muted-foreground">× {it.qtd}</span></p>
                       {salvo && !trocando[it.id] ? (
                         <p className="text-sm flex items-center gap-2"><CheckCircle2 size={15} className="text-emerald-400" /> NCM {formatarNcm(salvo)}
-                          <button type="button" onClick={() => { setTrocando(t => ({ ...t, [it.id]: true })); if (!sug) buscar(it) }} className="text-xs text-primary underline">trocar</button></p>
+                          <button type="button" onClick={() => { setTrocando(t => ({ ...t, [it.id]: true })); if (!sug || sug === 'limite') buscar(it) }} className="text-xs text-primary underline">trocar</button></p>
                       ) : (
                         <>
                           {sug === 'buscando' && <p className="text-xs text-muted-foreground flex items-center gap-1"><Loader2 size={12} className="animate-spin" /> Procurando o código certo…</p>}
@@ -228,6 +232,7 @@ export function EmitirNota({ pedido, empresa, nomeLoja, notaAtual, onFechar, onM
                               })}
                             </div>
                           )}
+                          {sug === 'limite' && <p className="text-xs text-amber-300">Você fez muitas buscas de NCM na última hora. Espere um pouco ou digite o NCM (está na nota de compra do fornecedor).</p>}
                           {Array.isArray(sug) && sug.length === 0 && <p className="text-xs text-muted-foreground">Não achamos sugestão pelo nome. Digite o NCM (está na nota de compra do fornecedor).</p>}
                           <input value={formatarNcm(ncms[it.id] || '')} onChange={e => setNcms(n => ({ ...n, [it.id]: soDigitos(e.target.value).slice(0, 8) }))}
                             inputMode="numeric" placeholder="Ou digite o NCM (8 números)" aria-label={`NCM de ${it.nome}`} className={campo} />

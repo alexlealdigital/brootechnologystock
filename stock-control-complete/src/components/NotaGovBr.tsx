@@ -64,7 +64,7 @@ export function NotaGovBr({ pedido, onFechar, onLigar }: { pedido: Pedido; onFec
             {tipo === 'produto' && (
               <div className="rounded-lg border border-amber-400/40 bg-amber-400/10 p-3 text-sm space-y-2">
                 <p className="text-amber-100">Venda de produto pede nota de produto (NF-e). Ela não sai no site do governo de graça e precisa do certificado digital A1 da empresa.</p>
-                <button onClick={onLigar} className="h-10 px-4 rounded-lg bg-primary text-primary-foreground font-medium">Ligar a nota com certificado</button>
+                <button onClick={onLigar} className="h-11 px-4 rounded-lg bg-primary text-primary-foreground font-medium">Ligar a nota com certificado</button>
               </div>
             )}
           </div>
