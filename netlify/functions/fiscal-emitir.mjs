@@ -6,9 +6,14 @@ import {
   cpfValido, cnpjValido, soDigitos,
 } from '../lib/fiscal.mjs'
 
+// A função do Netlify tem tempo contado: desiste da Focus antes, para sempre responder ao app.
+// A nota fica "processando" e o app confere depois pela mesma referência.
+const LIMITE_ENVIO = 5000
+const LIMITE_CONSULTA = 2000
 const espera = ms => new Promise(r => setTimeout(r, ms))
 
 export default async (req) => {
+  const inicio = Date.now()
   if (req.method !== 'POST') return json(405, { erro: 'metodo' })
   const falta = faltando(['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'FOCUS_TOKEN'])
   if (falta.length) { console.error('[fiscal] variáveis ausentes:', falta.join(', ')); return json(503, { erro: 'configuracao' }) }
@@ -94,16 +99,16 @@ export default async (req) => {
 
   let r
   try {
-    r = await focus(`/v2/${tipo === 'nfse' ? 'nfsen' : 'nfe'}?ref=${ref}`, { token, ambiente, method: 'POST', body: corpo })
+    r = await focus(`/v2/${tipo === 'nfse' ? 'nfsen' : 'nfe'}?ref=${ref}`, { token, ambiente, method: 'POST', body: corpo, ms: LIMITE_ENVIO })
   } catch (e) {
-    console.error('[fiscal] falha de rede no envio', e.message)
+    console.error('[fiscal] sem resposta no envio', e.message)
     r = { status: 0, ok: false, dados: null }
   }
-  // Rede caiu ou a Focus respondeu 5xx: a nota pode ter entrado mesmo assim. Pergunta pela mesma referência
+  // Rede caiu, demorou demais ou a Focus respondeu 5xx: a nota pode ter entrado mesmo assim. Pergunta pela mesma referência
   // em vez de marcar erro, para um novo toque não gerar nota duplicada.
   if (r.status === 0 || r.status >= 500) {
     await espera(1500)
-    nota = await atualizarNota(nota, token)
+    nota = await atualizarNota(nota, token, LIMITE_CONSULTA)
     return json(200, { nota })
   }
   if (!r.ok) {
@@ -113,15 +118,15 @@ export default async (req) => {
     return json(200, { nota: rows?.[0] || { ...nota, status: 'erro', mensagem } })
   }
 
-  // Resposta já autorizada (emissão síncrona) ou na fila: confere duas vezes antes de devolver
+  // Resposta já autorizada (emissão síncrona) ou na fila: confere até duas vezes antes de devolver, se ainda houver tempo
   if (r.status === 201 && r.dados?.status) {
     const n = lerNota(r.dados, ambiente)
     const rows = await sb(`notas_fiscais?id=eq.${nota.id}`, { method: 'PATCH', prefer: 'return=representation', body: { ...n, atualizado_em: new Date().toISOString() } })
     nota = rows?.[0] || nota
   }
-  for (let i = 0; i < 2 && nota.status === 'processando'; i++) {
+  for (let i = 0; i < 2 && nota.status === 'processando' && Date.now() - inicio < 5000; i++) {
     await espera(1500)
-    nota = await atualizarNota(nota, token)
+    nota = await atualizarNota(nota, token, LIMITE_CONSULTA)
   }
   return json(200, { nota })
 }

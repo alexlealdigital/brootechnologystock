@@ -12,8 +12,8 @@ export const soDigitos = s => String(s ?? '').replace(/\D/g, '')
 const dinheiro = n => Math.round(Number(n) * 100) / 100
 const corta = (s, n) => String(s ?? '').trim().slice(0, n)
 
-/** Chamada à Focus com o token como usuário do Basic Auth (senha em branco). */
-export async function focus(caminho, { token, ambiente = 'producao', method = 'GET', body } = {}) {
+/** Chamada à Focus com o token como usuário do Basic Auth (senha em branco). `ms`: desiste depois desse tempo (lança erro). */
+export async function focus(caminho, { token, ambiente = 'producao', method = 'GET', body, ms } = {}) {
   const r = await fetch(`${BASE_FOCUS[ambiente]}${caminho}`, {
     method,
     headers: {
@@ -22,6 +22,7 @@ export async function focus(caminho, { token, ambiente = 'producao', method = 'G
       ...(body ? { 'content-type': 'application/json' } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,
+    ...(ms ? { signal: AbortSignal.timeout(ms) } : {}),
   })
   const txt = await r.text()
   let dados = null
@@ -288,10 +289,10 @@ export function lerNota(d, ambiente) {
 
 export const caminhoNota = (tipo, ref) => `/v2/${tipo === 'nfse' ? 'nfsen' : 'nfe'}/${encodeURIComponent(ref)}`
 
-/** Consulta uma nota na Focus e grava o resultado. Devolve a linha atualizada. */
-export async function atualizarNota(nota, token) {
+/** Consulta uma nota na Focus e grava o resultado. Devolve a linha atualizada (ou a mesma, se a Focus não responder a tempo). */
+export async function atualizarNota(nota, token, ms = 6000) {
   let r
-  try { r = await focus(`${caminhoNota(nota.tipo, nota.ref)}?completa=0`, { token, ambiente: nota.ambiente }) } catch { return nota }
+  try { r = await focus(`${caminhoNota(nota.tipo, nota.ref)}?completa=0`, { token, ambiente: nota.ambiente, ms }) } catch { return nota }
   // A Focus não conhece a nota: o envio não chegou. Depois de 3 minutos, libera o pedido para tentar de novo.
   if (r.status === 404) {
     if (Date.now() - new Date(nota.criado_em).getTime() < 3 * 60000) return nota
