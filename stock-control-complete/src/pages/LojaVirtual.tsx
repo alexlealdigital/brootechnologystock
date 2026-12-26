@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { CheckCircle2, ExternalLink, Copy, Store, Wallet, Package, Loader2, Unplug, Paintbrush, Truck } from 'lucide-react'
+import { CheckCircle2, ExternalLink, Copy, Store, Wallet, Package, Loader2, Unplug, Paintbrush, Truck, Receipt, FileText } from 'lucide-react'
 import { AppShell } from '@/components/AppShell'
 import { Button } from '@/components/ui/Button'
 import { supabase } from '@/lib/supabase'
 import { VitrineConfig, DestaquesConfig } from '@/components/VitrineConfig'
 import { EntregaConfig } from '@/components/EntregaConfig'
 import { resumoEntrega } from '@/lib/entrega'
+import { FiscalConfig } from '@/components/FiscalConfig'
+import { EmitirNota } from '@/components/EmitirNota'
+import { minhaEmpresaFiscal, notasDosPedidos, type EmpresaSalva, type Nota } from '@/lib/fiscal'
 import { conectarMercadoPago, desconectarMercadoPago, statusConexao, type StatusConexao } from '@/lib/conecta'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Pedido = { id: string; status: string; total: number; comprador_nome: string | null; criado_em: string; forma_pagamento: string | null; frete?: number | null; entrega?: any }
+type Pedido = { id: string; status: string; total: number; comprador_nome: string | null; comprador_email?: string | null; criado_em: string; forma_pagamento: string | null; frete?: number | null; entrega?: any; itens?: any }
 
 const MSG_RETORNO: Record<string, [string, 'ok' | 'erro']> = {
   ok: ['Mercado Pago conectado! As vendas da loja caem direto na sua conta.', 'ok'],
@@ -34,15 +37,39 @@ export default function LojaVirtual() {
   const [pedidos, setPedidos] = useState<Pedido[]>([])
   const [ocupado, setOcupado] = useState(false)
   const [aviso, setAviso] = useState<'pro' | 'configuracao' | null>(null)
+  const [fiscal, setFiscal] = useState<EmpresaSalva | null | 'indisponivel'>(null)
+  const [notas, setNotas] = useState<Record<string, Nota>>({})
+  const [emitindo, setEmitindo] = useState<Pedido | null>(null)
+  const [nomeLoja, setNomeLoja] = useState('')
 
   async function carregar() {
     const { data } = await supabase.auth.getUser()
     setUid(data.user?.id ?? '')
     setSt(await statusConexao())
-    const base = 'id,status,total,comprador_nome,criado_em,forma_pagamento'
+    const base = 'id,status,total,comprador_nome,comprador_email,criado_em,forma_pagamento,itens'
     const r1 = await supabase.from('pedidos_loja').select(`${base},frete,entrega`).order('criado_em', { ascending: false }).limit(20)
     const r = r1.error ? await supabase.from('pedidos_loja').select(base).order('criado_em', { ascending: false }).limit(20) : r1 // antes do SQL 014
-    setPedidos(((r.data ?? []) as unknown) as Pedido[])
+    const lista = ((r.data ?? []) as unknown) as Pedido[]
+    setPedidos(lista)
+    await carregarFiscal(lista)
+  }
+
+  async function carregarFiscal(lista = pedidos) {
+    const e = await minhaEmpresaFiscal()
+    setFiscal(e)
+    if (e && e !== 'indisponivel') {
+      setNomeLoja(e.nome_fantasia || e.razao_social)
+      setNotas(await notasDosPedidos(lista.filter(p => p.status === 'pago').map(p => p.id)))
+    }
+  }
+
+  function abrirNota(p: Pedido) {
+    if (!fiscal || fiscal === 'indisponivel') {
+      toast.info('Primeiro, ligue a nota fiscal com os dados da sua empresa.')
+      document.getElementById('nota')?.scrollIntoView({ behavior: 'smooth' })
+      return
+    }
+    setEmitindo(p)
   }
 
   useEffect(() => {
@@ -171,6 +198,18 @@ export default function LojaVirtual() {
           </div>
         </section>
 
+        {/* Passo 6: nota fiscal */}
+        <section id="nota" className="rounded-xl border border-border/60 bg-card/40 p-5 scroll-mt-20">
+          <div className="flex items-start gap-3">
+            <Receipt className="text-primary shrink-0 mt-0.5" size={22} />
+            <div className="flex-1 min-w-0">
+              <h2 className="font-semibold">6. Ligue a nota fiscal</h2>
+              <p className="mt-1 mb-4 text-sm text-muted-foreground">Com o certificado digital da sua empresa, você emite a nota de cada venda paga com um toque e manda o PDF no WhatsApp do cliente.</p>
+              <FiscalConfig onMudou={() => carregarFiscal()} />
+            </div>
+          </div>
+        </section>
+
         {/* Pedidos */}
         <section className="rounded-xl border border-border/60 bg-card/40 p-5">
           <h2 className="font-semibold">Pedidos da loja</h2>
@@ -188,13 +227,28 @@ export default function LojaVirtual() {
                         <span>{resumoEntrega(p.entrega)}{Number(p.frete) > 0 ? ` · frete ${brl(Number(p.frete))}` : ''}</span></p>
                     )}
                   </div>
-                  <span className={`font-semibold shrink-0 ${p.status === 'pago' ? 'text-emerald-400' : 'text-muted-foreground'}`}>{brl(Number(p.total))}</span>
+                  <div className="shrink-0 flex flex-col items-end gap-1.5">
+                    <span className={`font-semibold ${p.status === 'pago' ? 'text-emerald-400' : 'text-muted-foreground'}`}>{brl(Number(p.total))}</span>
+                    {p.status === 'pago' && fiscal !== 'indisponivel' && <BotaoNota nota={notas[p.id]} onClick={() => abrirNota(p)} />}
+                  </div>
                 </li>
               ))}
             </ul>
           )}
         </section>
       </div>
+      {emitindo && fiscal && fiscal !== 'indisponivel' && (
+        <EmitirNota pedido={emitindo} empresa={fiscal} nomeLoja={nomeLoja} notaAtual={notas[emitindo.id]}
+          onFechar={() => setEmitindo(null)} onMudou={n => setNotas(m => ({ ...m, [emitindo.id]: n }))} />
+      )}
     </AppShell>
   )
+}
+
+function BotaoNota({ nota, onClick }: { nota?: Nota; onClick: () => void }) {
+  const base = 'inline-flex items-center gap-1 rounded-full border px-2.5 h-8 text-xs font-medium'
+  if (nota?.status === 'autorizada') return <button onClick={onClick} className={`${base} border-emerald-400/50 text-emerald-300`}><FileText size={13} /> Nota{nota.numero ? ` nº ${nota.numero}` : ''}{nota.ambiente === 'homologacao' ? ' · teste' : ''}</button>
+  if (nota?.status === 'processando') return <button onClick={onClick} className={`${base} border-border text-muted-foreground`}><Loader2 size={13} className="animate-spin" /> Nota em análise</button>
+  if (nota?.status === 'erro') return <button onClick={onClick} className={`${base} border-red-400/50 text-red-300`}><FileText size={13} /> Nota recusada · ver</button>
+  return <button onClick={onClick} className={`${base} border-primary/60 text-primary hover:bg-primary/10`}><FileText size={13} /> Emitir nota</button>
 }
