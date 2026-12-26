@@ -329,10 +329,10 @@ function ProEmBreve() {
       <h3 className="font-semibold text-lg mt-3 flex items-center gap-2"><Sparkles size={18} className="text-amber-300" /> Pro</h3>
       <p className="text-sm text-muted-foreground mt-2">Para quem precisa de mais:</p>
       <ul className="mt-3 space-y-2 text-sm text-muted-foreground flex-1">
-        <li className="flex items-center gap-2"><Check size={15} className="text-amber-300" /> Emissão de nota fiscal</li>
-        <li className="flex items-center gap-2"><Check size={15} className="text-amber-300" /> Loja virtual conectada: a venda online baixa o estoque sozinha</li>
-        <li className="flex items-center gap-2"><Check size={15} className="text-amber-300" /> Assistente com IA: pergunte sobre o seu negócio</li>
-        <li className="flex items-center gap-2"><Check size={15} className="text-amber-300" /> Tudo do plano anual</li>
+        <li className="flex items-start gap-2"><Check size={15} className="text-amber-300 shrink-0 mt-0.5" /> Emissão de nota fiscal</li>
+        <li className="flex items-start gap-2"><Check size={15} className="text-amber-300 shrink-0 mt-0.5" /> Loja virtual conectada: a venda online baixa o estoque sozinha</li>
+        <li className="flex items-start gap-2"><Check size={15} className="text-amber-300 shrink-0 mt-0.5" /> Entrega pelo Melhor Envio: o cliente vê o frete e o prazo na hora</li>
+        <li className="flex items-start gap-2"><Check size={15} className="text-amber-300 shrink-0 mt-0.5" /> Tudo do plano anual</li>
       </ul>
       {estado === 'ok' ? (
         <p className="mt-6 text-sm text-green-400" role="status">Pronto! Avisamos você assim que o Pro chegar.</p>

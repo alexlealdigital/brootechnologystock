@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { PasswordInput } from '@/components/ui/PasswordInput'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card'
-import { ShieldCheck, Mail, Lock, User, ArrowRight, Loader2, CheckCircle2, Check, Sparkles, Gift } from 'lucide-react'
+import { ShieldCheck, Mail, Lock, User, ArrowLeft, ArrowRight, Loader2, CheckCircle2, Check, Sparkles, Gift } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   buildCheckoutUrl,
@@ -180,13 +180,18 @@ export default function Login() {
         <div className="absolute -bottom-24 -right-24 w-96 h-96 bg-primary/5 rounded-full blur-3xl" />
       </div>
 
-      <div className="w-full max-w-md">
+      {/* Quem sai do painel cai aqui: caminho de volta para a página inicial */}
+      <a href="/" className="absolute top-4 left-4 inline-flex items-center gap-1.5 h-10 px-3 rounded-lg text-sm text-muted-foreground hover:text-foreground hover:bg-white/5">
+        <ArrowLeft size={16} /> Página inicial
+      </a>
+
+      <div className="w-full max-w-md mt-10 sm:mt-0">
         <div className="flex flex-col items-center mb-8">
           <div className="bg-primary p-3 rounded-2xl shadow-lg shadow-primary/20 mb-4">
             <ShieldCheck className="text-white h-8 w-8" />
           </div>
           <h1 className="text-3xl font-bold tracking-tight text-foreground" style={{ fontFamily: 'Poppins' }}>
-            Broo <span className="text-primary">Stock</span>
+            <a href="/" aria-label="BrooStock, página inicial">Broo <span className="text-primary">Stock</span></a>
           </h1>
           <p className="text-muted-foreground mt-2">Gestão inteligente de inventário</p>
         </div>
