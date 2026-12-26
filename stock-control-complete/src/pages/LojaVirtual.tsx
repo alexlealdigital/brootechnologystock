@@ -202,7 +202,7 @@ export default function LojaVirtual() {
             <Receipt className="text-primary shrink-0 mt-0.5" size={22} />
             <div className="flex-1 min-w-0">
               <h2 className="font-semibold">6. Ligue a nota fiscal</h2>
-              <p className="mt-1 mb-4 text-sm text-muted-foreground">Com o certificado digital da sua empresa, você emite a nota de cada venda paga com um toque e manda o PDF no WhatsApp do cliente.</p>
+              <p className="mt-1 mb-4 text-sm text-muted-foreground">Emita a nota de cada venda paga: com um toque, usando o certificado digital da empresa, ou de graça no site do governo.</p>
               <FiscalConfig onMudou={() => carregarFiscal()} />
             </div>
           </div>
