@@ -9,6 +9,7 @@ import { EntregaConfig } from '@/components/EntregaConfig'
 import { resumoEntrega } from '@/lib/entrega'
 import { FiscalConfig } from '@/components/FiscalConfig'
 import { EmitirNota } from '@/components/EmitirNota'
+import { NotaGovBr } from '@/components/NotaGovBr'
 import { minhaEmpresaFiscal, notasDosPedidos, type EmpresaSalva, type Nota } from '@/lib/fiscal'
 import { conectarMercadoPago, desconectarMercadoPago, statusConexao, type StatusConexao } from '@/lib/conecta'
 
@@ -40,6 +41,7 @@ export default function LojaVirtual() {
   const [fiscal, setFiscal] = useState<EmpresaSalva | null | 'indisponivel'>(null)
   const [notas, setNotas] = useState<Record<string, Nota>>({})
   const [emitindo, setEmitindo] = useState<Pedido | null>(null)
+  const [govbr, setGovbr] = useState<Pedido | null>(null)
   const [nomeLoja, setNomeLoja] = useState('')
 
   async function carregar() {
@@ -64,11 +66,7 @@ export default function LojaVirtual() {
   }
 
   function abrirNota(p: Pedido) {
-    if (!fiscal || fiscal === 'indisponivel') {
-      toast.info('Primeiro, ligue a nota fiscal com os dados da sua empresa.')
-      document.getElementById('nota')?.scrollIntoView({ behavior: 'smooth' })
-      return
-    }
+    if (!fiscal || fiscal === 'indisponivel') { setGovbr(p); return }
     setEmitindo(p)
   }
 
@@ -237,6 +235,8 @@ export default function LojaVirtual() {
           )}
         </section>
       </div>
+      {govbr && <NotaGovBr pedido={govbr} onFechar={() => setGovbr(null)}
+        onLigar={() => { setGovbr(null); setTimeout(() => document.getElementById('nota')?.scrollIntoView({ behavior: 'smooth' }), 100) }} />}
       {emitindo && fiscal && fiscal !== 'indisponivel' && (
         <EmitirNota pedido={emitindo} empresa={fiscal} nomeLoja={nomeLoja} notaAtual={notas[emitindo.id]}
           onFechar={() => setEmitindo(null)} onMudou={n => setNotas(m => ({ ...m, [emitindo.id]: n }))} />

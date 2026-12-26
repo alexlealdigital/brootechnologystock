@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { AlertTriangle, CheckCircle2, FileKey2, Loader2, Pencil, ShieldCheck } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
+import { BlocoGovBr } from '@/components/NotaGovBr'
 import { PasswordInput } from '@/components/ui/PasswordInput'
 import { formatarCep } from '@/lib/entrega'
 import {
@@ -37,6 +38,7 @@ export function FiscalConfig({ onMudou }: { onMudou?: () => void }) {
   const [veioDaReceita, setVeioDaReceita] = useState(false)
   const [resumo, setResumo] = useState<{ notas: number; limite: number } | null>(null)
   const ultimoCnpj = useRef('')
+  const [caminho, setCaminho] = useState<'a1' | 'govbr' | null>(null)
 
   async function carregar() {
     const e = await minhaEmpresaFiscal()
@@ -136,6 +138,27 @@ export function FiscalConfig({ onMudou }: { onMudou?: () => void }) {
   }
 
   const temCert = !!(salva && salva.focus_id && salva.cnpj === soDigitos(f.cnpj))
+
+  // Primeira vez: com certificado (nota com um toque) ou grátis no gov.br (só serviço)
+  if (!salva && caminho !== 'a1') {
+    return (
+      <div className="space-y-3">
+        <div className="grid gap-2">
+          <button type="button" onClick={() => setCaminho('a1')}
+            className="text-left rounded-xl border border-border hover:border-primary p-3">
+            <span className="block text-sm font-medium">Tenho certificado digital A1</span>
+            <span className="block text-xs text-muted-foreground">Nota de produto e de serviço com um toque, PDF pronto para o WhatsApp.</span>
+          </button>
+          <button type="button" aria-expanded={caminho === 'govbr'} onClick={() => setCaminho('govbr')}
+            className={`text-left rounded-xl border p-3 ${caminho === 'govbr' ? 'border-primary bg-primary/10' : 'border-border hover:border-primary'}`}>
+            <span className="block text-sm font-medium">Só presto serviço e não tenho certificado</span>
+            <span className="block text-xs text-muted-foreground">Emita grátis no site do governo, com a conta gov.br.</span>
+          </button>
+        </div>
+        {caminho === 'govbr' && <div className="rounded-lg border border-border/60 p-3"><BlocoGovBr /></div>}
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-4">
