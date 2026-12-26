@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   NOME_HOMOLOGACAO, agoraBrasilia, cfopVenda, cnpjValido, cpfValido, empresaParaFocus, lerEmpresaFocus, lerNota, limparEmpresa,
-  mensagemFocus, montarNfe, montarNfse, palavrasDaBusca, rankearNcm, repartirFrete,
+  mensagemFocus, montarNfe, montarNfse, pagamento, palavrasDaBusca, rankearNcm, repartirFrete,
 } from '../../../netlify/lib/fiscal.mjs'
 
 const EMPRESA = {
@@ -11,7 +11,7 @@ const EMPRESA = {
 const PEDIDO = {
   id: '6f1c2d3e-0000-4000-8000-000000000001', total: 116.5, frete: 16.5, forma_pagamento: 'pix',
   itens: [
-    { id: 'aaaaaaaa-0000-4000-8000-000000000001', nome: 'Caneca', qtd: 2, preco: 30, opcoes: { Cor: 'Azul' } },
+    { id: 'aaaaaaaa-0000-4000-8000-000000000001', nome: 'Caneca · Azul', qtd: 2, preco: 30, opcoes: 'Azul' },
     { id: 'bbbbbbbb-0000-4000-8000-000000000002', nome: 'Camiseta', qtd: 1, preco: 40 },
   ],
 }
@@ -28,6 +28,12 @@ describe('nota fiscal: documentos', () => {
     expect(cpfValido('111.111.111-11')).toBe(false)
     expect(cnpjValido('11.222.333/0001-81')).toBe(true)
     expect(cnpjValido('11.222.333/0001-82')).toBe(false)
+  })
+
+  it('recusa empresa fora do Simples (a nota sai com os códigos do Simples)', () => {
+    const base = { cnpj: '11222333000181', razao_social: 'Loja', cep: '71910720', logradouro: 'Rua 10', numero: '5', bairro: 'Centro', municipio: 'Brasília', uf: 'DF', nfe: true, inscricao_estadual: '0712345600112' }
+    expect(limparEmpresa({ ...base, regime: 3 }).erro).toBe('regime')
+    expect(limparEmpresa({ ...base, regime: 4 }).erro).toBeUndefined()
   })
 
   it('limpa o cadastro e pede a inscrição estadual para NF-e e o código do serviço para NFS-e', () => {
@@ -74,9 +80,9 @@ describe('nota fiscal: NF-e da venda', () => {
       local_destino: 1, modalidade_frete: 0, valor_frete: 16.5, valor_produtos: 100, valor_total: 116.5, uf_destinatario: 'DF', cep_destinatario: '71910720',
     })
     expect(n.items).toHaveLength(2)
-    expect(n.items[0]).toMatchObject({ numero_item: 1, descricao: 'Caneca - Azul', cfop: '5102', codigo_ncm: '69120000', quantidade_comercial: 2, valor_bruto: 60, valor_frete: 9.9, icms_situacao_tributaria: '102' })
+    expect(n.items[0]).toMatchObject({ numero_item: 1, descricao: 'Caneca · Azul', cfop: '5102', codigo_ncm: '69120000', quantidade_comercial: 2, valor_bruto: 60, valor_frete: 9.9, icms_situacao_tributaria: '102' })
     expect(n.items[1]).toMatchObject({ valor_frete: 6.6, codigo_ncm: '61091000' })
-    expect(n.formas_pagamento[0]).toEqual({ indicador_pagamento: 0, forma_pagamento: '17', valor_pagamento: 116.5 })
+    expect(n.formas_pagamento[0]).toEqual({ indicador_pagamento: 0, forma_pagamento: '17', valor_pagamento: 116.5, tipo_integracao: 2 })
   })
 
   it('em produção usa o nome do cliente; sem frete, modalidade 9', () => {
@@ -84,6 +90,15 @@ describe('nota fiscal: NF-e da venda', () => {
     expect(n).toMatchObject({ nome_destinatario: 'Bruna Sousa', cnpj_destinatario: '11222333000181', modalidade_frete: 9, local_destino: 2, valor_total: 100 })
     expect(n).not.toHaveProperty('valor_frete')
     expect(n.items[0]).toMatchObject({ cfop: '6102' })
+  })
+})
+
+describe('nota fiscal: pagamento', () => {
+  it('cartão e Pix levam o tipo de integração; dinheiro e boleto não', () => {
+    expect(pagamento('credito', 10)).toMatchObject({ forma_pagamento: '03', tipo_integracao: 2 })
+    expect(pagamento('debito', 10)).toMatchObject({ forma_pagamento: '04', tipo_integracao: 2 })
+    expect(pagamento('dinheiro', 10)).toEqual({ indicador_pagamento: 0, forma_pagamento: '01', valor_pagamento: 10 })
+    expect(pagamento('boleto', 10)).not.toHaveProperty('tipo_integracao')
   })
 })
 

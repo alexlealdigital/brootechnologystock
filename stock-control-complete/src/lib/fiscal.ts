@@ -153,6 +153,8 @@ export async function resumoFiscal(): Promise<{ notas: number; limite: number } 
 
 const MSG_EMPRESA: Record<string, string> = {
   cnpj: 'Confira o CNPJ.',
+  regime: 'Por enquanto, a nota do BrooStock é para MEI e Simples Nacional.',
+  cnpj_outra_conta: 'Esse CNPJ já está ligado em outra conta do BrooStock. Fale com o suporte se a empresa é sua.',
   razao_social: 'Informe a razão social.',
   endereco: 'Confira o endereço da empresa (CEP, rua, bairro, cidade e UF).',
   inscricao_estadual: 'Para nota de produto, informe a inscrição estadual da empresa.',

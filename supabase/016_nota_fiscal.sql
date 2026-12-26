@@ -79,9 +79,10 @@ create table if not exists public.notas_fiscais (
 );
 create index if not exists notas_fiscais_user_idx on public.notas_fiscais (user_id, criado_em desc);
 create index if not exists notas_fiscais_pedido_idx on public.notas_fiscais (pedido_id);
--- No máximo uma nota viva (processando ou autorizada) por pedido
-create unique index if not exists notas_fiscais_uma_por_pedido on public.notas_fiscais (pedido_id)
+-- No máximo uma nota viva (processando ou autorizada) por pedido em cada ambiente (ajuste da 017)
+create unique index if not exists notas_fiscais_uma_por_pedido_ambiente on public.notas_fiscais (pedido_id, ambiente)
   where pedido_id is not null and status in ('processando', 'autorizada');
+create unique index if not exists fiscal_empresa_cnpj_unico on public.fiscal_empresa (cnpj);
 alter table public.notas_fiscais enable row level security;
 revoke all on public.notas_fiscais from anon, authenticated;
 grant select on public.notas_fiscais to authenticated;

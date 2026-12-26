@@ -1,10 +1,21 @@
 // Sugere o NCM de um produto pelo nome. O lojista confirma com um toque.
 // Com OPENROUTER_API_KEY no Netlify, um modelo barato propõe os códigos e a BrasilAPI confere cada um.
 // Sem ela, busca as palavras do nome na tabela oficial (BrasilAPI) e mostra os mais prováveis.
-import { json, usuarioDaSessao } from '../lib/conecta.mjs'
+import { json, usuarioDaSessao, temPro } from '../lib/conecta.mjs'
 import { palavrasDaBusca, rankearNcm, soDigitos } from '../lib/fiscal.mjs'
 
 const BRASILAPI = 'https://brasilapi.com.br/api/ncm/v1'
+
+// Limite simples por conta (40 buscas por hora). Fica na memória da função: zera quando ela reinicia,
+// o que basta para impedir uso em massa da IA.
+const usos = new Map()
+function dentroDoLimite(uid) {
+  const agora = Date.now()
+  const lista = (usos.get(uid) || []).filter(t => agora - t < 3600000)
+  if (lista.length >= 40) return false
+  lista.push(agora); usos.set(uid, lista)
+  return true
+}
 
 async function getJson(url, ms = 4000) {
   try {
@@ -40,6 +51,8 @@ export default async (req) => {
   if (req.method !== 'POST') return json(405, { erro: 'metodo' })
   const u = await usuarioDaSessao(req)
   if (!u) return json(401, { erro: 'sessao' })
+  if (!(await temPro(u.email))) return json(403, { erro: 'pro' })
+  if (!dentroDoLimite(u.id)) return json(429, { erro: 'limite' })
   let b
   try { b = await req.json() } catch { return json(400, { erro: 'corpo' }) }
   const nome = String(b.texto || '').trim().slice(0, 120)

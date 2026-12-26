@@ -30,11 +30,13 @@ export default async (req) => {
   if (!pedido) return json(404, { erro: 'pedido' })
   if (pedido.status !== 'pago') return json(409, { erro: 'nao_pago' })
 
-  // Já existe nota viva para o pedido: devolve a mesma (dois toques não geram duas notas)
-  const viva = (await sb(`notas_fiscais?select=*&pedido_id=eq.${pedidoId}&status=in.(processando,autorizada)`))?.[0]
-  if (viva) return json(200, { nota: viva })
-
   const ambiente = empresa.ambiente === 'producao' && producaoLiberada() ? 'producao' : 'homologacao'
+
+  // Já existe nota viva neste ambiente: devolve a mesma (dois toques não geram duas notas).
+  // Uma nota de teste não impede a nota valendo do mesmo pedido.
+  const vivaQ = `notas_fiscais?select=*&pedido_id=eq.${pedidoId}&ambiente=eq.${ambiente}&status=in.(processando,autorizada)`
+  const viva = (await sb(vivaQ))?.[0]
+  if (viva) return json(200, { nota: viva })
   if (ambiente === 'producao') {
     const usadas = await sb('rpc/fiscal_notas_mes', { method: 'POST', body: { p_user: u.id } })
     if (Number(usadas) >= empresa.limite_mes) return json(402, { erro: 'limite', limite: empresa.limite_mes })
@@ -85,14 +87,27 @@ export default async (req) => {
     }))?.[0]
   } catch (e) {
     // Outro toque criou a nota ao mesmo tempo
-    const outra = (await sb(`notas_fiscais?select=*&pedido_id=eq.${pedidoId}&status=in.(processando,autorizada)`))?.[0]
+    const outra = (await sb(vivaQ))?.[0]
     if (outra) return json(200, { nota: outra })
     throw e
   }
 
-  const r = await focus(`/v2/${tipo === 'nfse' ? 'nfsen' : 'nfe'}?ref=${ref}`, { token, ambiente, method: 'POST', body: corpo })
+  let r
+  try {
+    r = await focus(`/v2/${tipo === 'nfse' ? 'nfsen' : 'nfe'}?ref=${ref}`, { token, ambiente, method: 'POST', body: corpo })
+  } catch (e) {
+    console.error('[fiscal] falha de rede no envio', e.message)
+    r = { status: 0, ok: false, dados: null }
+  }
+  // Rede caiu ou a Focus respondeu 5xx: a nota pode ter entrado mesmo assim. Pergunta pela mesma referência
+  // em vez de marcar erro, para um novo toque não gerar nota duplicada.
+  if (r.status === 0 || r.status >= 500) {
+    await espera(1500)
+    nota = await atualizarNota(nota, token)
+    return json(200, { nota })
+  }
   if (!r.ok) {
-    const mensagem = mensagemFocus(r.dados) || (r.status >= 500 ? 'A Focus está fora do ar agora. Tente de novo em alguns minutos.' : 'A nota foi recusada.')
+    const mensagem = mensagemFocus(r.dados) || 'A nota foi recusada.'
     console.error('[fiscal] emissão recusada', r.status, mensagem)
     const rows = await sb(`notas_fiscais?id=eq.${nota.id}`, { method: 'PATCH', prefer: 'return=representation', body: { status: 'erro', mensagem, atualizado_em: new Date().toISOString() } })
     return json(200, { nota: rows?.[0] || { ...nota, status: 'erro', mensagem } })

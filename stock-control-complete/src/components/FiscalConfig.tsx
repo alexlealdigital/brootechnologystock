@@ -74,6 +74,7 @@ export function FiscalConfig({ onMudou }: { onMudou?: () => void }) {
 
   async function salvar() {
     if (!cnpjValido(f.cnpj)) { toast.error('Confira o CNPJ.'); return }
+    if (f.regime !== 1 && f.regime !== 4) { toast.error('Por enquanto, a nota do BrooStock é para MEI e Simples Nacional.'); return }
     if (!f.nfe && !f.nfse) { toast.error('Marque se vende produtos, serviços ou os dois.'); return }
     const temCert = salva && salva !== 'indisponivel' && salva.focus_id && salva.cnpj === soDigitos(f.cnpj)
     if (!temCert && !arquivo) { toast.error('Envie o certificado digital A1 (.pfx).'); return }
@@ -180,6 +181,9 @@ export function FiscalConfig({ onMudou }: { onMudou?: () => void }) {
           <Escolha ativo={f.regime === 4} onClick={() => mudar({ regime: 4 })}>MEI</Escolha>
           <Escolha ativo={f.regime === 1} onClick={() => mudar({ regime: 1 })}>Simples Nacional (ME/EPP)</Escolha>
         </div>
+        {f.regime !== 1 && f.regime !== 4 && (
+          <p className="text-xs text-amber-300 flex items-start gap-1"><AlertTriangle size={13} className="mt-0.5 shrink-0" /> Pela Receita, esta empresa não está no Simples. Por enquanto, a nota do BrooStock é para MEI e Simples Nacional.</p>
+        )}
       </div>
 
       <div className="space-y-2">

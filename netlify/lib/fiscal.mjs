@@ -87,6 +87,8 @@ export function limparEmpresa(b) {
     descricao_servico: corta(b.descricao_servico, 400) || null,
   }
   if (!cnpjValido(d.cnpj)) return { erro: 'cnpj' }
+  // A nota sai com os códigos do Simples (CSOSN 102): empresa no regime normal teria a nota recusada
+  if (d.regime === 3) return { erro: 'regime' }
   if (d.razao_social.length < 2) return { erro: 'razao_social' }
   if (d.cep.length !== 8 || d.logradouro.length < 2 || !d.bairro || d.municipio.length < 2 || !UFS.has(d.uf)) return { erro: 'endereco' }
   if (d.codigo_municipio && d.codigo_municipio.length !== 7) return { erro: 'endereco' }
@@ -141,6 +143,12 @@ export function lerEmpresaFocus(e) {
 
 const FORMA_PAGAMENTO = { dinheiro: '01', credito: '03', debito: '04', boleto: '15', pix: '17' }
 
+/** Pagamento: cartão e Pix pedem o tipo de integração (2 = o pagamento não passou por um sistema integrado à nota). */
+export function pagamento(forma, valor) {
+  const codigo = FORMA_PAGAMENTO[forma] || '99'
+  return { indicador_pagamento: 0, forma_pagamento: codigo, valor_pagamento: valor, ...(['03', '04', '17'].includes(codigo) ? { tipo_integracao: 2 } : {}) }
+}
+
 /** CFOP de venda: dentro do estado 5102; fora, 6102 para empresa e 6108 para consumidor (CPF). */
 export function cfopVenda(ufEmitente, ufDestino, ehEmpresa) {
   if (!ufDestino || ufDestino === ufEmitente) return '5102'
@@ -179,13 +187,12 @@ export function montarNfe({ empresa, pedido, produtos, dest, ambiente, agora = n
   const cfop = cfopVenda(empresa.uf, uf, ehEmpresa)
   const linhas = (pedido.itens || []).map(it => ({ ...it, bruto: dinheiro(Number(it.preco) * Number(it.qtd)) }))
   const fretes = repartirFrete(linhas.map(l => l.bruto), pedido.frete || 0)
-  const opc = o => (o && typeof o === 'object' ? Object.values(o).join(', ') : String(o || ''))
   const items = linhas.map((l, i) => {
     const p = produtos[l.id] || {}
     return {
       numero_item: i + 1,
       codigo_produto: String(l.id).replace(/-/g, '').slice(0, 20),
-      descricao: corta(`${l.nome}${opc(l.opcoes) ? ` - ${opc(l.opcoes)}` : ''}`, 120),
+      descricao: corta(l.nome, 120), // o nome do pedido já traz a opção escolhida (ex.: "Caneca · Azul")
       cfop,
       codigo_ncm: p.ncm,
       unidade_comercial: 'UN',
@@ -230,7 +237,7 @@ export function montarNfe({ empresa, pedido, produtos, dest, ambiente, agora = n
     valor_produtos: produtosTotal,
     valor_total: dinheiro(produtosTotal + frete),
     items,
-    formas_pagamento: [{ indicador_pagamento: 0, forma_pagamento: FORMA_PAGAMENTO[pedido.forma_pagamento] || '99', valor_pagamento: dinheiro(produtosTotal + frete) }],
+    formas_pagamento: [pagamento(pedido.forma_pagamento, dinheiro(produtosTotal + frete))],
   }
 }
 
@@ -283,8 +290,17 @@ export const caminhoNota = (tipo, ref) => `/v2/${tipo === 'nfse' ? 'nfsen' : 'nf
 
 /** Consulta uma nota na Focus e grava o resultado. Devolve a linha atualizada. */
 export async function atualizarNota(nota, token) {
-  const r = await focus(`${caminhoNota(nota.tipo, nota.ref)}?completa=0`, { token, ambiente: nota.ambiente })
-  if (r.status === 404) return nota
+  let r
+  try { r = await focus(`${caminhoNota(nota.tipo, nota.ref)}?completa=0`, { token, ambiente: nota.ambiente }) } catch { return nota }
+  // A Focus não conhece a nota: o envio não chegou. Depois de 3 minutos, libera o pedido para tentar de novo.
+  if (r.status === 404) {
+    if (Date.now() - new Date(nota.criado_em).getTime() < 3 * 60000) return nota
+    const rows = await sb(`notas_fiscais?id=eq.${nota.id}&status=eq.processando`, {
+      method: 'PATCH', prefer: 'return=representation',
+      body: { status: 'erro', mensagem: 'A nota não chegou à Focus. Tente emitir de novo.', atualizado_em: new Date().toISOString() },
+    })
+    return rows?.[0] || nota
+  }
   if (!r.ok) return nota
   const n = lerNota(r.dados, nota.ambiente)
   const rows = await sb(`notas_fiscais?id=eq.${nota.id}`, {

@@ -6,6 +6,7 @@ export function cnpjValido(v: string): boolean
 export function limparEmpresa(b: Obj): { dados?: Obj & { cnpj: string; uf: string; regime: number }; erro?: string }
 export function empresaParaFocus(d: Obj, o?: { certificado?: string; senha?: string; producao?: boolean }): Obj
 export function lerEmpresaFocus(e: unknown): { id?: number | null; token_homologacao?: string | null; token_producao?: string | null; certificado_validade?: string | null }
+export function pagamento(forma: string, valor: number): Obj
 export function cfopVenda(ufEmitente: string, ufDestino: string, ehEmpresa: boolean): string
 export function repartirFrete(valores: number[], frete: number): number[]
 export function agoraBrasilia(d?: Date): string

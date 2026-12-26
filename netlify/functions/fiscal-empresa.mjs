@@ -45,6 +45,10 @@ export default async (req) => {
   if (certificado && (!senha || senha.length > 100)) return json(400, { erro: 'senha' })
   if (atual && atual.cnpj !== d.cnpj && !certificado) return json(400, { erro: 'certificado' })
 
+  // Um CNPJ pertence a uma conta só: ninguém assume a empresa (e os tokens) de outro lojista
+  const deOutro = await sb(`fiscal_empresa?select=user_id&cnpj=eq.${d.cnpj}&user_id=neq.${u.id}`)
+  if (deOutro?.length) return json(409, { erro: 'cnpj_outra_conta' })
+
   let focusId = atual && atual.cnpj === d.cnpj ? atual.focus_id : null
   if (!focusId && !certificado) return json(400, { erro: 'certificado' })
   const corpo = empresaParaFocus(d, { certificado, senha, producao: atual?.ambiente === 'producao' })

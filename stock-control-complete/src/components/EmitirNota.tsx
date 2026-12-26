@@ -36,8 +36,10 @@ export function EmitirNota({ pedido, empresa, nomeLoja, notaAtual, onFechar, onM
   const [salvos, setSalvos] = useState<Record<string, string>>({})
   const [sugestoes, setSugestoes] = useState<Record<string, Sugestao[] | 'buscando'>>({})
   const [trocando, setTrocando] = useState<Record<string, boolean>>({})
-  const [nota, setNota] = useState<Nota | undefined>(notaAtual && notaAtual.status !== 'erro' ? notaAtual : undefined)
-  const [erro, setErro] = useState<string | null>(notaAtual?.status === 'erro' ? notaAtual.mensagem : null)
+  // Uma nota de teste não vale como a nota de verdade: em produção, o pedido pode ter uma nova
+  const doAmbiente = notaAtual && notaAtual.ambiente === empresa.ambiente ? notaAtual : undefined
+  const [nota, setNota] = useState<Nota | undefined>(doAmbiente && doAmbiente.status !== 'erro' ? doAmbiente : undefined)
+  const [erro, setErro] = useState<string | null>(doAmbiente?.status === 'erro' ? doAmbiente.mensagem : null)
   const [enviando, setEnviando] = useState(false)
   const tentativas = useRef(0)
   const itens = (pedido.itens ?? []) as Item[]
